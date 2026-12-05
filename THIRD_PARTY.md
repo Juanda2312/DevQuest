@@ -6,8 +6,8 @@ Registrar aquí cada librería, recurso visual, fuente, fragmento de código o c
 
 | Componente o recurso | Fuente / URL | Licencia o permiso | Uso / modificaciones | Estado |
 |---|---|---|---|---|
-| Imagen del encabezado ConstruThon | [AECODE-ConstruThon/correo-assets](https://github.com/AECODE-ConstruThon/correo-assets) | Por verificar con la fuente antes de la entrega | Imagen enlazada desde el README; uso de origen externo | Pendiente |
-| Bricolage Grotesque (fuente) | [Google Fonts](https://fonts.google.com/specimen/Bricolage+Grotesque) | SIL Open Font License 1.1 | Cargada desde Google Fonts en `index.html`, sin modificar | Verificar licencia vigente |
-| JetBrains Mono (fuente) | [Google Fonts](https://fonts.google.com/specimen/JetBrains+Mono) | SIL Open Font License 1.1 | Cargada desde Google Fonts en `index.html`, sin modificar | Verificar licencia vigente |
+| Imagen del encabezado ConstruThon | [AECODE-ConstruThon/correo-assets](https://github.com/AECODE-ConstruThon/correo-assets); incluida en la plantilla del repositorio proporcionada para ConstruThon | Recurso suministrado como parte de la plantilla; no se indica una licencia individual | Imagen enlazada desde el README; sin modificaciones | Proporcionada en la plantilla |
+| Bricolage Grotesque (fuente), diseñada por Mathieu Triay | [Google Fonts](https://fonts.google.com/specimen/Bricolage+Grotesque) | SIL Open Font License (OFL) | Cargada desde Google Fonts en `index.html`, sin modificar | Licencia identificada |
+| JetBrains Mono (fuente) | [Google Fonts](https://fonts.google.com/specimen/JetBrains+Mono) | SIL Open Font License 1.1 (OFL-1.1) | Cargada desde Google Fonts en `index.html`, sin modificar | Licencia identificada |
 
 No hay librerías de JavaScript externas: la interfaz usa solo HTML, CSS y JavaScript nativo. Añadir filas al adoptar dependencias o recursos y reemplazar cualquier estado pendiente antes de entregar.

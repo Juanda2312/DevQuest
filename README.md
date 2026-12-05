@@ -106,7 +106,7 @@ El código del proyecto se publica bajo MIT; el titular de copyright está indic
 | Componente | Origen y licencia | Estado |
 |---|---|---|
 | HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | CazaBugs con PR/diff, chat fijo, correo de cierre, confianza y progresión de roles; Deploy, Liderazgo de Sprint, panel de turno, perfil primero en accesos, correo no autoabierto, vistas a pantalla completa o ventanas flotantes, navegación libre y perfil compartido |
-| Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
+| Fuentes Bricolage Grotesque y JetBrains Mono | Bricolage Grotesque, diseñada por Mathieu Triay: SIL Open Font License (OFL); JetBrains Mono: SIL Open Font License 1.1 (OFL-1.1). Ver [THIRD_PARTY.md](./THIRD_PARTY.md) | En uso en la interfaz |
 | Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
 | Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Cloudflare Worker para la API de IA; GitHub Pages para la aplicación estática |
 | OpenRouter y Meta Llama 3.3 70B Instruct | API de modelos; revisar términos, precios y límites vigentes | Rutas de revisión, post-mortem, sugerencia y retrospectiva; clave solo en secreto del Worker |
