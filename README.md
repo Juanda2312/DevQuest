@@ -1,70 +1,83 @@
 <p align="center"><img src="https://raw.githubusercontent.com/AECODE-ConstruThon/correo-assets/main/encabezado-construthon.jpg" alt="ConstruThon: un edificio dibujado con letras y símbolos de código" width="100%"></p>
 
-# Nombre de tu proyecto
+# DevQuest
 
-> **ConstruThon 2026** · Equipo **CT-___** · _Nombre del equipo_
-> Escribe aquí en una sola frase qué hace tu solución y para quién.
+> **ConstruThon 2026** · Equipo de 3 personas · Simulador para entrenar el criterio de revisión de código.
 
-Este README es parte de la evaluación: el jurado y el agente revisor lo leen primero. Reemplaza cada texto en _cursiva_ por el tuyo y borra las indicaciones. Si una sección no aplica, escribe «No aplica» y explica por qué.
+**Estado:** planificación inicial. La aplicación, los tickets y el despliegue funcional todavía están pendientes; este README no afirma que las funciones descritas ya estén implementadas.
 
 ## Antes de entregar
 
-- [ ] La solución abre y completa su caso de uso principal **sin errores** (bases, art. 6.5).
-- [ ] Hay un enlace o canal para probarla (enlace, bot de Telegram o WhatsApp, formulario u otro) y **seguirá disponible hasta el final del Demo Day** (6.2 y 6.4).
-- [ ] Agregué como miembro de este repositorio la cuenta de AECODE que indica el correo de habilitación (6.3).
-- [ ] No hay claves, contraseñas ni datos personales en el repositorio **ni en su historial** (7.5).
-- [ ] Usé solo datos de prueba o públicos (2.7).
-- [ ] Declaré la IA que usé y los componentes reutilizados (secciones 3 y 5).
-- [ ] Envié el formulario de entrega con el enlace de este repositorio.
+- [ ] Completar el ciclo principal del Modo A sin errores.
+- [ ] Publicar un enlace de prueba que abra sin iniciar sesión y probarlo en incógnito y en móvil.
+- [ ] Agregar la cuenta de AECODE como miembro del repositorio.
+- [ ] Revisar el repositorio y su historial para confirmar que no haya claves, contraseñas ni datos personales.
+- [ ] Declarar los modelos de IA, herramientas y licencias realmente utilizados.
+- [ ] Completar una prueba con una persona externa y enviar el formulario oficial.
 
-## 1. Problema e impacto — criterio A (25 puntos)
+## 1. Problema e impacto — criterio A
 
-- **El problema real:** _¿Qué situación del sector AEC o de la educación tech digital resuelves? Que esté bien delimitada: dónde ocurre, a quién afecta._
-- **Para quién es:** _¿Quién usa la solución?_
-- **Qué cambia con ella:** _¿Qué hacía esa persona antes y qué hace ahora?_
+**Problema:** quienes empiezan a programar, y quienes usan IA, aprueban código sin criterio. DevQuest entrena esa decisión y muestra su consecuencia.
 
-## 2. Cómo probar la solución — criterio B (25 puntos)
+**Para quién:** estudiantes de programación, bootcamps, universidades y equipos que incorporan desarrolladores junior.
 
-- **Enlace o canal de prueba:** _URL, bot o formulario._
-- **Acceso:** _Si pide usuario o clave de prueba, ponlos aquí (solo datos de prueba, nunca reales)._
-- **Caso de uso principal, paso a paso:**
-  1. _Paso 1_
-  2. _Paso 2_
-  3. _Resultado que debe ver quien prueba_
-- **Qué hace la solución con la información:** _Avisa, recomienda, automatiza o guía una decisión. Mostrar datos en un tablero no basta._
-- **Ejecución local (opcional):** _Comandos para correrla, versión de las herramientas y qué variables de `.env.example` hay que completar._
+**Qué cambia:** la persona practica cómo revisar código ajeno, decidir si aprobarlo y comprobar el resultado con evidencia. El perfil de sesión busca mostrar precisión, falsas alarmas y cuándo seguir una sugerencia de IA ayudó o perjudicó. La decisión final sigue siendo de quien juega.
 
-## 3. Uso de IA — criterio C (15 puntos)
+## 2. Cómo probar la solución — criterio B
 
-| Herramienta o modelo | Para qué se usa | Dónde corre |
+La aplicación todavía no está implementada y no hay enlace público de juego. El enlace se añadirá aquí cuando el despliegue en GitHub Pages esté disponible.
+
+**Ejecución local prevista:** servir los archivos estáticos desde la raíz del repositorio con:
+
+```bash
+python3 -m http.server 8000
+```
+
+Después, abrir `http://localhost:8000`. El caso principal previsto es elegir el Modo A, revisar un PR, marcar hasta tres líneas, decidir si aprobar o pedir cambios y consultar la resolución determinista. El Modo C solo se publicará si queda estable; el Modo B no forma parte del alcance inicial.
+
+La planificación de archivos, contratos, horarios y verificación está en [docs/plan-inicial-ejecutable.md](./docs/plan-inicial-ejecutable.md).
+
+## 3. Uso de IA — criterio C
+
+La siguiente tabla describe el diseño previsto; proveedor y modelo gratuitos se confirmarán antes de integrarlos. La IA aporta una segunda opinión y explicaciones, pero no decide el resultado ni sustituye la decisión de la persona.
+
+| Herramienta o modelo | Para qué se prevé usar | Dónde corre |
 |---|---|---|
-| _Ej.: Claude, ChatGPT, Gemini u otra_ | _Ej.: clasificar reportes de obra_ | _Parte de la solución / apoyo para construirla_ |
+| Groq o Gemini (proveedor y modelo pendientes de confirmar) | Revisor de PR por línea y post-mortem | API del proveedor llamada desde un Cloudflare Worker; claves guardadas solo como secretos del Worker |
+| Motor determinista de DevQuest | Ejecutar tests visibles/ocultos, resolver el resultado y calcular el perfil | JavaScript en el navegador; nunca ejecuta código escrito por quien juega |
 
-- **Flujos de automatización o agentes:** _Cuáles y qué hace cada uno. Se valoran dentro de este criterio (art. 7.1)._
-- **Cómo se verifica el resultado:** _De dónde sale cada resultado y cómo lo comprueba la persona (art. 2.3)._
-- **Quién decide al final:** _La solución fortalece el criterio profesional y no lo sustituye. Explica cómo queda la decisión en la persona._
+El cliente validará el JSON de IA, que las líneas citadas existan y que la explicación del post-mortem corresponda a un test oculto fallido. Si la IA no responde o no supera la validación, se usará el texto de respaldo del ticket y se avisará en pantalla. El jugador toma la decisión final.
 
-## 4. Viabilidad — criterio D (10 puntos)
+## 4. Viabilidad — criterio D
 
-- **Costo de operación:** _Estimado mensual, por uso o por usuario._
-- **Límites:** _Qué no hace todavía o dónde puede fallar._
-- **Datos necesarios:** _Qué datos requiere para funcionar de verdad y de dónde saldrían._
-- **Qué falta para un piloto:** _Los 3 pasos siguientes._
+- **Costo previsto para la demo:** objetivo de $0 usando planes gratuitos de hosting y del proveedor de IA, sujeto a sus cuotas y condiciones vigentes; no se garantiza costo cero si se exceden.
+- **Límites:** cantidad de solicitudes y tokens, disponibilidad del proveedor, caché y cobertura limitada de tickets. Si los proveedores fallan, se conserva el flujo con texto de respaldo.
+- **Privacidad y seguridad:** no se solicitan datos personales; las claves no se incluyen en el repositorio ni en el navegador. Los tickets usan datos de prueba y fragmentos de código preparados por el equipo.
+- **Siguiente paso para un piloto:** ampliar tickets y escenarios, medir el uso/costo real y evaluar cuentas de usuario solo si hacen falta.
+- **Usuarios potenciales:** universidades, bootcamps y equipos que acompañan a desarrolladores junior.
 
 ## 5. Componentes reutilizados y licencias
 
-La solución se construye durante el hackathon (6.6). Se pueden reutilizar librerías abiertas y componentes propios previos, **declarados aquí**. El equipo responde por las licencias de lo que use (7.4).
+El código del proyecto se publica bajo MIT; el titular de copyright debe completarse en [LICENSE](./LICENSE). El registro de recursos y dependencias externas está en [THIRD_PARTY.md](./THIRD_PARTY.md); el permiso/licencia de la imagen del encabezado sigue pendiente de verificación.
 
-| Componente | Origen y licencia | ¿Existía antes del 5 de diciembre? |
+| Componente | Origen y licencia | Estado |
 |---|---|---|
-| _Ej.: librería X_ | _Enlace y licencia_ | _Sí / No_ |
+| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework prevista | Previsto |
+| Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Previsto |
+| Groq o Gemini | Proveedor/modelo por confirmar; revisar términos y límites del plan elegido | Pendiente |
+| Imagen de encabezado ConstruThon | Recurso alojado en `AECODE-ConstruThon/correo-assets`; licencia/permiso por verificar | Pendiente |
+| Código de DevQuest | MIT; ver [LICENSE](./LICENSE) | Elegida; completar titular de copyright |
 
-## 6. Equipo
+## Equipo
 
-| Nombre | Rol |
+| Integrante | Responsabilidad prevista |
 |---|---|
-| _Nombre y apellido_ | _Qué hizo_ |
+| Persona 1 | UI y flujo de juego |
+| Persona 2 | Motor, tickets y tests |
+| Persona 3 | Worker, IA y despliegue |
 
-## 7. Demo (opcional)
+Los nombres se añadirán cuando el equipo confirme cómo presentarlos.
 
-_Enlace a un video de hasta 3 minutos._
+## Demo
+
+Todavía no hay demo ni video. Si se graba un video para la entrega, se añadirá aquí.
