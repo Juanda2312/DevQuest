@@ -86,12 +86,17 @@ test("profile aggregates sprint outcomes without mutating its previous state", (
     decisiones_a: 0,
     variantes_seleccionadas: 0,
     decisiones_c: 0,
+    merges_deploy: 0,
+    merges_correctos: 0,
+    seguimientos_ia: 0,
+    aciertos_ia_deploy: 0,
     incidentes: 0,
     correcciones: 0,
     sprints: 1,
     asignaciones_sprint: 3,
     sprints_optimos: 1,
     sugerencias_ia_seguidas: 1,
-    sugerencias_ia_utiles: 0
+    sugerencias_ia_utiles: 0,
+    correcciones_a_tiempo: 0
   });
 });

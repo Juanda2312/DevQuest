@@ -107,8 +107,13 @@ test("el perfil agrega eventos sin mutar el estado anterior", () => {
     decisiones_a: 0,
     variantes_seleccionadas: 0,
     decisiones_c: 0,
+    merges_deploy: 0,
+    merges_correctos: 0,
+    seguimientos_ia: 0,
+    aciertos_ia_deploy: 0,
     incidentes: 1,
     correcciones: 0,
+    correcciones_a_tiempo: 0,
     sprints: 0,
     asignaciones_sprint: 0,
     sprints_optimos: 0,
@@ -116,6 +121,40 @@ test("el perfil agrega eventos sin mutar el estado anterior", () => {
     sugerencias_ia_utiles: 0
   });
   assert.throws(() => recordEvent(updated, { type: "unknown" }), /desconocido/);
+});
+
+test("el perfil resume decisiones, seguimiento de IA y merges correctos de Deploy", () => {
+  const merged = recordEvent(createProfile(), {
+    type: "decision_c",
+    decision: "merge",
+    decision_correcta: true,
+    siguio_ia: true,
+    ia_correcta: true,
+  });
+  const profile = recordEvent(merged, {
+    type: "correction",
+    evito_incidente: true,
+    ia_correcta: true,
+  });
+  assert.deepEqual(summarizeProfile(profile), {
+    lineas_marcadas: 0,
+    marcas_ia_adoptadas: 0,
+    decisiones_a: 0,
+    variantes_seleccionadas: 0,
+    decisiones_c: 1,
+    merges_deploy: 1,
+    merges_correctos: 1,
+    seguimientos_ia: 1,
+    aciertos_ia_deploy: 2,
+    incidentes: 0,
+    correcciones: 1,
+    sprints: 0,
+    asignaciones_sprint: 0,
+    sprints_optimos: 0,
+    sugerencias_ia_seguidas: 0,
+    sugerencias_ia_utiles: 0,
+    correcciones_a_tiempo: 1
+  });
 });
 
 
