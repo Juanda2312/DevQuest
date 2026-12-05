@@ -11,18 +11,41 @@
 </head>
 <body>
 <div class="login" id="login">
-  <div class="lg">
-    <div class="mark">◆</div>
-    <h1>Dev<span>Quest</span></h1>
-    <p class="lead">Quienes empiezan a programar, y quienes usan IA, aprueban código sin criterio. DevQuest entrena esa decisión y muestra su consecuencia.</p>
-    <ol class="how">
-      <li><i>1</i><div><b>Lee el correo</b><span>Llega un ticket con deadline y valor de negocio.</span></div></li>
-      <li><i>2</i><div><b>Revisa el PR</b><span>Marca hasta 3 líneas riesgosas, pide la opinión de la IA y ajusta.</span></div></li>
-      <li><i>3</i><div><b>Decide y mira qué pasa</b><span>Aprueba o pide cambios. Si dejas pasar un bug, explota en producción.</span></div></li>
-    </ol>
-    <label class="nm">Tu nombre<input id="nm" maxlength="20" placeholder="Dev" autocomplete="off"></label>
-    <button class="btn m go" id="go">Iniciar turno →</button>
-    <small>La IA es falible a propósito. La decisión siempre es tuya.</small>
+  <div class="login-screen">
+    <header class="login-top">
+      <div class="brand" aria-label="DevQuest">
+        <span class="mark" aria-hidden="true">◆</span>
+        <span>Dev<span>Quest</span></span>
+      </div>
+      <span class="session-label"><i aria-hidden="true"></i> ENTORNO DE PRÁCTICA</span>
+    </header>
+    <main class="login-content">
+      <section class="welcome-pane" aria-labelledby="welcome-title">
+        <p class="eyebrow">TU ESCRITORIO DE REVISIÓN</p>
+        <h1 id="welcome-title">El siguiente cambio<br>pasa por <span>tu criterio.</span></h1>
+        <p class="lead">Entrena cómo revisar código con apoyo de IA y comprueba el impacto de cada decisión en un entorno seguro.</p>
+        <ol class="how">
+          <li><i>01</i><div><b>Lee el correo</b><span>Recibe un ticket con deadline y valor de negocio.</span></div></li>
+          <li><i>02</i><div><b>Revisa el PR</b><span>Marca hasta 3 líneas riesgosas; consulta y ajusta la opinión de IA.</span></div></li>
+          <li><i>03</i><div><b>Decide y verifica</b><span>Aprueba o pide cambios y observa qué ocurre con los tests.</span></div></li>
+        </ol>
+      </section>
+      <section class="lg" aria-labelledby="session-title">
+        <div class="account-avatar" aria-hidden="true">◆</div>
+        <p class="eyebrow">NUEVA SESIÓN</p>
+        <h2 id="session-title">¿Listo para tu turno?</h2>
+        <p class="session-copy">Elige cómo te llamaremos en el escritorio.</p>
+        <label class="nm" for="nm">Nombre para el turno
+          <input id="nm" maxlength="20" placeholder="Por ejemplo, Alex" autocomplete="nickname">
+        </label>
+        <button class="btn m go" id="go">Entrar al escritorio <span aria-hidden="true">→</span></button>
+        <p class="ai-note"><span aria-hidden="true">✦</span> La IA puede equivocarse. La decisión final siempre es tuya.</p>
+      </section>
+    </main>
+    <footer class="login-bottom">
+      <span><i aria-hidden="true"></i> SESIÓN LOCAL · SIN CONTRASEÑA</span>
+      <span>DEVQUEST <b>·</b> MODO A</span>
+    </footer>
   </div>
 </div>
 <div class="desk" id="desk">
