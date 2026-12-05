@@ -14,7 +14,7 @@
 - [x] Agregar la cuenta de AECODE como miembro del repositorio.
 - [x] Revisar el repositorio y su historial para confirmar que no haya claves, contraseñas ni datos personales.
 - [x] Declarar el modelo de IA y las herramientas utilizadas en las secciones 3 y 5.
-- [x] Verificar el permiso de la imagen del encabezado y completar el titular en `LICENSE`.
+- [x] Documentar que la imagen del encabezado viene en la plantilla del repositorio de ConstruThon y completar el titular en `LICENSE`.
 - [ ] Completar una prueba con una persona externa y enviar el formulario oficial.
 
 ## 1. Problema e impacto — criterio A
@@ -105,7 +105,7 @@ La progresión de rol y la confianza del equipo también son deterministas: se d
 
 ## 5. Componentes reutilizados y licencias
 
-El código del proyecto se publica bajo MIT; el titular de copyright debe completarse en [LICENSE](./LICENSE). El registro de recursos y dependencias externas está en [THIRD_PARTY.md](./THIRD_PARTY.md); el permiso/licencia de la imagen del encabezado sigue pendiente de verificación.
+El código del proyecto se publica bajo MIT; el titular de copyright está indicado en [LICENSE](./LICENSE). El registro de recursos y dependencias externas está en [THIRD_PARTY.md](./THIRD_PARTY.md). La imagen del encabezado se incluyó en la plantilla de repositorio proporcionada para ConstruThon.
 
 | Componente | Origen y licencia | Estado |
 |---|---|---|
@@ -114,8 +114,8 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 | Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
 | Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Cloudflare Worker para la API de IA; GitHub Pages para la aplicación estática |
 | OpenRouter y Meta Llama 3.3 70B Instruct | API de modelos; revisar términos, precios y límites vigentes | Rutas de revisión, post-mortem, sugerencia y retrospectiva; clave solo en secreto del Worker |
-| Imagen de encabezado ConstruThon | Recurso alojado en `AECODE-ConstruThon/correo-assets`; licencia/permiso por verificar | Pendiente |
-| Código de DevQuest | MIT; ver [LICENSE](./LICENSE) | Elegida; completar titular de copyright |
+| Imagen de encabezado ConstruThon | `encabezado-construthon.jpg`, incluida en la plantilla de repositorio proporcionada para ConstruThon; no se indica una licencia individual | Recurso suministrado con la plantilla |
+| Código de DevQuest | MIT; ver [LICENSE](./LICENSE) | Elegida; titular indicado |
 
 ## Equipo
 
