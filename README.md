@@ -124,6 +124,6 @@ El código del proyecto se publica bajo MIT; el titular de copyright está indic
 
 | Integrante | Responsabilidad |
 |---|---|
-| Integrante 1 | UI y flujo de juego |
-| Integrante 2 | Motor, tickets y tests |
-| Integrante 3 | Worker, IA y despliegue |
+| Jose Manuel Bedoya | UI y flujo de juego |
+| Juan David Tapiero | Motor, tickets y tests |
+| Santiago Torres | Worker, IA y despliegue |
