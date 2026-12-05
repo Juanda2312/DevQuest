@@ -4,6 +4,7 @@ import test from "node:test";
 import { scoreReview } from "../js/engine/scoring.js";
 import { createProfile, recordEvent, summarizeProfile } from "../js/engine/profile.js";
 import { runTests } from "../js/engine/tests.js";
+import { assignVariantLabels } from "../js/engine/variants.js";
 
 const ticketData = JSON.parse(
   await readFile(new URL("../data/tickets.json", import.meta.url), "utf8")
@@ -39,6 +40,19 @@ test("las tres variantes pasan los tests visibles y fallan los ocultos definidos
   assert.equal(hiddenB.allPassed, true);
   assert.deepEqual(hiddenC.failed.map(({ id }) => id), ["oculto-porcentaje-negativo"]);
   assert.deepEqual(hiddenA.failed[0].obtenido, { tipo: "numero", valor: -50 });
+});
+
+test("las etiquetas A/B/C se asignan aleatoriamente sin cambiar las implementaciones", () => {
+  const variants = ticket.variantes;
+  const labels = assignVariantLabels(variants, () => 0);
+
+  assert.deepEqual(labels.map(({ label }) => label), ["A", "B", "C"]);
+  assert.deepEqual(labels.map(({ variant }) => variant.id), ["B", "C", "A"]);
+  assert.deepEqual(
+    assignVariantLabels(variants, () => 0.99).map(({ variant }) => variant.id),
+    ["A", "B", "C"]
+  );
+  assert.throws(() => assignVariantLabels(variants.slice(0, 2)), /exactamente tres/);
 });
 
 test("el ejecutor rechaza suites y variantes desconocidas", () => {

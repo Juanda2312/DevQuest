@@ -116,7 +116,7 @@ time{font-size:13px;color:var(--mut);min-width:44px;text-align:right}
 .chip.n{background:var(--amber);color:#1a1300}.chip.a{background:#3ddc9733;color:var(--ok)}.chip.c{background:#ff4d6d33;color:#ff9db0}
 .mi{margin-bottom:6px;border-left-color:transparent;background:#ffffff0d}.mi.on{background:#8b7bff33;border-left-color:var(--amber)}
 .mi b{display:block;font-size:14px}.mi .chip{display:inline-block;margin-top:4px}
-.variant-list{display:grid;gap:8px}.variant-choice{display:block;width:100%;margin:0;text-align:left;cursor:pointer}.variant-choice:disabled{opacity:.55;cursor:not-allowed}.variant-choice b,.variant-choice small{display:block}.variant-choice small{margin:4px 0;color:var(--mut);font-size:13px}
+.variant-list{display:grid;gap:8px}.variant-list .variant-option{margin:0}.variant-option{display:grid;gap:8px}.variant-option>.code{margin:0}.variant-select{width:100%}.variant-reference{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#ffffff08}.variant-reference summary{cursor:pointer;font-weight:700}.variant-reference .variant-list{margin-top:8px}
 @media(max-width:700px){
   .hero{top:112px;left:8px;right:8px;width:auto;transform:none;padding:16px}
   .adj{grid-template-columns:1fr}

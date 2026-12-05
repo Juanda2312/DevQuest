@@ -21,14 +21,14 @@
 
 **Para quién:** estudiantes de programación, bootcamps, universidades y equipos que incorporan desarrolladores junior.
 
-**Qué cambia:** la persona practica revisar un PR, elegir una variante preparada o liderar un sprint, y comprobar cada resultado con evidencia. El perfil ayuda a reconocer si corregir a tiempo o seguir una sugerencia de IA sirvió. La decisión final sigue siendo de quien juega.
+**Qué cambia:** la persona practica revisar un PR, comparar el código de variantes preparadas con etiquetas aleatorias o liderar un sprint, y comprobar cada resultado con evidencia. El perfil ayuda a reconocer si corregir a tiempo o seguir una sugerencia de IA sirvió. La decisión final sigue siendo de quien juega.
 
 ## 2. Cómo probar la solución — criterio B
 
 La interfaz de escritorio ofrece tres ciclos:
 
 - **CazaBugs:** abre los PR que llegan al correo, permite marcar hasta tres líneas, consultar y ajustar una vez la opinión de IA, y decidir si aprobar o pedir cambios. Los tests ocultos determinan el resultado y la puntuación.
-- **Deploy:** permite elegir una variante preparada, revisar su PR con la misma IA y hacer merge o corregir (máximo dos correcciones). El merge ejecuta los tests ocultos; si fallan, aparece un incidente diferido y un post-mortem con evidencia.
+- **Deploy:** permite comparar el código de las tres variantes A/B/C, cuyas letras se asignan al azar en cada ejercicio y sesión, y elegir una sin pistas en sus títulos. Después puedes revisar su PR con la misma IA y hacer merge o corregir (máximo dos correcciones). El merge ejecuta los tests ocultos; si fallan, aparece un incidente diferido y un post-mortem con evidencia.
 - **Liderazgo de Sprint:** asigna tres tareas a tres perfiles, simula el sprint día por día y compara la puntuación con las seis permutaciones posibles. Permite consultar, aplicar o ignorar una sugerencia de IA; el resultado muestra factores y evidencia del motor, y el perfil registra puntos acumulados y resultados por sprint durante la sesión.
 
 Ante fallo de red o respuesta inválida, se muestra el texto fijo del ticket o del escenario. La IA no decide el resultado: el motor determinista ejecuta las implementaciones locales y conserva la evidencia. Los tests de tickets, motor, puntuación, perfil, Worker y respaldos se comprueban con `npm test`. No hay enlace público del juego.
@@ -61,7 +61,7 @@ La planificación de archivos, contratos, horarios y verificación está en [doc
 
 ## 3. Uso de IA — criterio C
 
-La integración ofrece `/review` y `/postmortem` para CazaBugs y Deploy, y `/assignment` y `/retrospective` para Sprint. Groq es el proveedor primario y Gemini el respaldo según los secretos configurados. La UI envía solo tests visibles a `/review` y solo tests ocultos fallidos confirmados por el motor a `/postmortem`; los clientes validan los esquemas y que las líneas citadas existan en el código de la variante revisada. Las rutas de Sprint reciben perfiles y resultados ficticios del escenario, validan asignaciones únicas y solo admiten factores calculados por el motor. Ante fallo de red o respuesta inválida, se usa texto fijo con `source:"fallback"`. La IA aporta una segunda opinión, pero no decide puntuaciones, merges ni resultados de producción. Hay que desplegar el Worker actualizado para activar las rutas de Sprint; hasta entonces funciona el respaldo local.
+La integración ofrece `/review` y `/postmortem` para CazaBugs y Deploy, y `/assignment` y `/retrospective` para Sprint. Groq es el proveedor primario y Gemini el respaldo según los secretos configurados. La UI envía solo tests visibles a `/review` y solo tests ocultos fallidos confirmados por el motor a `/postmortem`; los clientes validan los esquemas y que las líneas citadas existan en el código de la variante revisada. En Deploy, el motor conserva el ID real de cada implementación: el barajado de las etiquetas A/B/C solo cambia cómo se presentan al jugador. Las rutas de Sprint reciben perfiles y resultados ficticios del escenario, validan asignaciones únicas y solo admiten factores calculados por el motor. Ante fallo de red o respuesta inválida, se usa texto fijo con `source:"fallback"`. La IA aporta una segunda opinión, pero no decide puntuaciones, merges ni resultados de producción. Hay que desplegar el Worker actualizado para activar las rutas de Sprint; hasta entonces funciona el respaldo local.
 
 | Herramienta o modelo | Para qué se prevé usar | Dónde corre |
 |---|---|---|
@@ -74,7 +74,7 @@ El jugador conserva la decisión final; la puntuación, el resultado de producci
 
 - **Costo previsto para la demo:** objetivo de $0 usando planes gratuitos de hosting y del proveedor de IA, sujeto a sus cuotas y condiciones vigentes; no se garantiza costo cero si se exceden.
 - **Límites:** cantidad de solicitudes y tokens, disponibilidad del proveedor y cobertura limitada de tickets. Hay timeout, reintento acotado y proveedor secundario; si ambos fallan, se conserva el flujo con texto de respaldo.
-- **Simulación:** Deploy usa un reloj acelerado de 60 segundos antes de mostrar un incidente; ajustar `deployIncidentMs` en `js/ui/app.js` para una demo más corta.
+- **Simulación:** Deploy aleatoriza las etiquetas A/B/C en cada ticket y sesión, mantiene el código de las tres opciones disponible para comparar y usa un reloj acelerado de 60 segundos antes de mostrar un incidente; ajustar `deployIncidentMs` en `js/ui/app.js` para una demo más corta.
 - **Privacidad y seguridad:** no se solicitan datos personales; las claves no se incluyen en el repositorio ni en el navegador. Los tickets usan datos de prueba y fragmentos de código preparados por el equipo. El Worker es público: CORS restringe orígenes de navegador, pero no autentica clientes ni evita solicitudes directas; añadir límites de uso antes de difundirlo ampliamente.
 - **Alcance del simulador:** el sprint usa tres perfiles ficticios, tres tareas y fórmulas deterministas explícitas. El resultado orienta una conversación de equipo; no reemplaza estimaciones ni decisiones profesionales reales.
 - **Siguiente paso para un piloto:** ampliar tickets y escenarios, medir el uso/costo real y evaluar cuentas de usuario solo si hacen falta.
@@ -86,7 +86,7 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 
 | Componente | Origen y licencia | Estado |
 |---|---|---|
-| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | CazaBugs, Deploy, Sprint y motores deterministas conectados |
+| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | CazaBugs, Deploy (comparación de código y etiquetas aleatorias), Sprint y motores deterministas conectados |
 | Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
 | Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
 | Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker para A y B; juego pendiente |
