@@ -23,6 +23,7 @@ const call = (t, e) => `${t.funcion}(${e.map(a => JSON.stringify(a)).join(', ')}
 
 let TICKETS = [], T, S, D, profile, hist, sprintHist, inbox, queue, deployQueue = [], user = 'Dev', timer, deployTimer, deployTimerResolve, sprintTimer, wins = {}, z = 10, mailSel = 0;
 let SPRINT_SCENARIO = null, B = null;
+let windowMode = 'full';
 
 /* ---------- Ventanas ---------- */
 function win(id, title, ico, html, w = 560, quiet = false) {
@@ -52,7 +53,7 @@ function focus(o) {
 }
 function drag(el, bar) {
   bar.addEventListener('pointerdown', e => {
-    if (e.target.closest('button') || innerWidth < 700) return;
+    if (e.target.closest('button') || innerWidth < 700 || windowMode === 'full') return;
     const dx = e.clientX - el.offsetLeft, dy = e.clientY - el.offsetTop;
     const mv = ev => { el.style.left = Math.max(0, ev.clientX - dx) + 'px'; el.style.top = Math.max(0, ev.clientY - dy) + 'px'; };
     const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
@@ -79,19 +80,25 @@ function modeNextSteps(current) {
 /* ---------- Centro del escritorio ---------- */
 function hero() {
   const total = TICKETS.length, done = hist.length, unread = inbox.filter(m => m.status === 'nuevo').length;
-  const pts = hist.reduce((a, h) => a + h.points, 0), inc = hist.filter(h => h.incident).length;
-  const finished = done === total;
-  const msg = finished ? 'Terminaste todos los PR de hoy. Mira tu perfil para ver qué practicar.'
-    : unread ? `Tienes ${unread} correo nuevo con un PR por revisar.`
-    : done ? 'Buen trabajo. Espera: el siguiente PR está por llegar a tu correo.'
-    : 'Espera un momento: tu primer ticket está por llegar al correo.';
-  $('#hero').innerHTML = `<h2>Turno de <span>${esc(user)}</span></h2>
+  const p = summarizeProfile(profile || createProfile());
+  const msg = unread ? `Tienes ${unread} correo nuevo con un PR por revisar.`
+    : done || p.merges_deploy || p.sprints ? 'Tu turno está en marcha. Elige una misión y revisa tus resultados.'
+    : 'Tu turno está listo. Elige por dónde empezar.';
+  $('#hero').innerHTML = `<p class="eyebrow">ESCRITORIO DE MISIÓN</p><h2>Turno de <span>${esc(user)}</span></h2>
   <p>${msg}</p>
-  <div class="pips" aria-label="${done} de ${total} PR revisados">${TICKETS.map((_, i) => `<i class="pip ${i < done ? 'd' : i === done && !finished ? 'n' : ''}"></i>`).join('')}</div>
-  <div class="grid"><div class="card"><b>${done}/${total}</b>PR revisados</div><div class="card"><b>${pts}</b>Puntos</div><div class="card"><b>${inc}</b>Incidentes</div></div>
-  <div class="row">${finished ? '<button class="btn m" data-a="perfil">Ver mi perfil</button>' : '<button class="btn m" data-ic="mail">✉ Abrir correo</button>'}</div>
-  <p class="hint">Elige otra misión cuando quieras; tu perfil es compartido.</p>
-  <div class="mode-shortcuts">${modeButtons()}</div>`;
+  <div class="turn-modes">
+    <article class="turn-mode"><div class="turn-mode-head"><span class="turn-mode-icon" aria-hidden="true">✉</span><span>CAZABUGS</span></div>
+      <b>${done}/${total}</b><small>PR revisados · ${hist.reduce((sum, item) => sum + item.found, 0)} bugs detectados</small>
+      <button class="btn m" data-ic="mail">Abrir CazaBugs <span aria-hidden="true">→</span></button></article>
+    <article class="turn-mode"><div class="turn-mode-head"><span class="turn-mode-icon" aria-hidden="true">↥</span><span>DEPLOY</span></div>
+      <b>${p.merges_deploy ? `${p.merges_correctos}/${p.merges_deploy}` : '—'}</b><small>Merges correctos · ${p.correcciones_a_tiempo}/${p.correcciones} correcciones a tiempo</small>
+      <button class="btn m" data-ic="deploy">Abrir Deploy <span aria-hidden="true">→</span></button></article>
+    <article class="turn-mode"><div class="turn-mode-head"><span class="turn-mode-icon" aria-hidden="true">▦</span><span>LIDERAZGO DE SPRINT</span></div>
+      <b>${p.sprints}</b><small>Sprints completos · ${p.puntos_sprint} puntos · ${p.sprints_optimos} óptimos</small>
+      <button class="btn m" data-ic="sprint">Abrir Sprint <span aria-hidden="true">→</span></button></article>
+  </div>
+  <div class="turn-footer"><div class="pips" aria-label="${done} de ${total} PR revisados">${TICKETS.map((_, i) => `<i class="pip ${i < done ? 'd' : i === done && done < total ? 'n' : ''}"></i>`).join('')}</div>
+    <span>${p.incidentes} incidentes en la sesión</span><button class="btn" data-a="perfil">Ver perfil completo</button></div>`;
 }
 
 /* ---------- Escritorio ---------- */
@@ -101,6 +108,15 @@ function icons() {
   $('#icons').innerHTML = list.map(([id, g, n]) => `<button class="ic" data-ic="${id}"><i>${g}</i><span>${n}</span>${id === 'mail' && unread ? `<em class="dot" style="font-style:normal">${unread}</em>` : ''}</button>`).join('');
 }
 const refresh = () => { icons(); hero(); if (wins.mail) mail(true); };
+function setWindowMode(mode) {
+  windowMode = mode;
+  $('#desk').classList.toggle('floating', mode === 'floating');
+  const toggle = $('#layoutToggle');
+  toggle.textContent = mode === 'full' ? '▣ Pantalla completa' : '▢ Ventanas flotantes';
+  toggle.setAttribute('aria-pressed', String(mode === 'floating'));
+  toggle.setAttribute('aria-label', `Diseño de ventanas: ${mode === 'full' ? 'pantalla completa' : 'ventanas flotantes'}`);
+  toggle.title = `Diseño: ${mode === 'full' ? 'pantalla completa' : 'ventanas flotantes'}`;
+}
 
 /* ---------- Liderazgo de Sprint (Modo B) ---------- */
 function sprintAssignments() {
@@ -290,6 +306,7 @@ async function finishSprint() {
     a_tiempo: totals.a_tiempo,
     estres: totals.estres
   });
+  hero();
   if (wins.perfil) perfil(true);
   current.phase = 'results';
   renderSprint();
@@ -602,6 +619,7 @@ function correctDeploy() {
   const aiCorrect = (D.ai.veredicto === 'cambios') === bug;
   profile = recordEvent(profile, { type: 'decision_c', ticket_id: D.ticket.id, variant_id: D.variant.id, decision: 'corregir', siguio_ia: D.ai.veredicto === 'cambios' });
   profile = recordEvent(profile, { type: 'correction', ticket_id: D.ticket.id, variant_id: D.variant.id, evito_incidente: bug, ia_correcta: aiCorrect });
+  hero();
   D.corrections += 1; D.variant = null; D.variantLabel = null; D.ai = null; D.phase = 'variants';
   renderDeployVariants();
 }
@@ -641,6 +659,7 @@ async function mergeDeploy() {
   const aiCorrect = (D.ai.veredicto === 'cambios') === bug;
   profile = recordEvent(profile, { type: 'decision_c', ticket_id: D.ticket.id, variant_id: D.variant.id, decision: 'merge', siguio_ia: followed, decision_correcta: !bug, ia_correcta: aiCorrect });
   if (hidden.failed.length) profile = recordEvent(profile, { type: 'incident', ticket_id: D.ticket.id });
+  hero();
   session.visible = deployVisibleTests();
   session.result = { hidden, followed, postmortem: null, source: null };
   session.phase = bug ? 'producing' : 'result';
@@ -757,7 +776,8 @@ function start() {
 }
 $('#go').onclick = start; $('#nm').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
 $('#reset').onclick = showLogin; $('#start').onclick = () => { if (!$('#login').classList.contains('out')) return; mail(); };
-$('#sprintLaunch').onclick = openSprint;
+$('#layoutToggle').onclick = () => setWindowMode(windowMode === 'full' ? 'floating' : 'full');
+setWindowMode('full');
 clock(); setInterval(clock, 30000);
 fetch('data/tickets.json').then(r => r.json()).then(d => { TICKETS = d.tickets; profile = createProfile(); hist = []; sprintHist = []; inbox = []; queue = []; hero(); })
   .catch(() => toast('No se pudo cargar data/tickets.json'));
