@@ -1,0 +1,9 @@
+name = "devquest-ai-proxy"
+main = "index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+AI_PROVIDER = "groq"
+ALLOWED_ORIGINS = "http://localhost:8000,http://127.0.0.1:8000,https://juanda2312.github.io"
+GROQ_MODEL = "llama-3.3-70b-versatile"
+GEMINI_MODEL = "gemini-2.5-flash"
