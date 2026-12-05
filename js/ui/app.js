@@ -3,7 +3,7 @@
 import { runTests } from '../engine/tests.js';
 import { assignVariantLabels } from '../engine/variants.js';
 import { scoreReview } from '../engine/scoring.js';
-import { createProfile, recordEvent, summarizeProfile } from '../engine/profile.js';
+import { createProfile, recordEvent, summarizeCareer, summarizeDailyReview, summarizeProfile } from '../engine/profile.js';
 import { calculateSprint, findOptimalAssignment, sprintDay } from '../engine/sprint.js';
 import { requestReview, requestPostmortem, requestAssignmentSuggestion, requestSprintRetrospective } from '../ai/client.js';
 
@@ -21,7 +21,7 @@ const hl = s => esc(s).replace(/\b(function|return|const|let|if|throw|new|for|of
 const fmt = v => v.tipo === 'error' ? 'error ' + v.nombre : v.tipo === 'array' ? JSON.stringify(v.valor) : String(v.valor);
 const call = (t, e) => `${t.funcion}(${e.map(a => JSON.stringify(a)).join(', ')})`;
 
-let TICKETS = [], T, S, D, profile, hist, sprintHist, inbox, queue, deployQueue = [], user = 'Dev', timer, deployTimer, deployTimerResolve, sprintTimer, wins = {}, z = 10, mailSel = 0;
+let TICKETS = [], T, S, D, profile, hist, sprintHist, inbox, queue, deployQueue = [], user = 'Dev', timer, deployTimer, deployTimerResolve, sprintTimer, chatTimer, wins = {}, z = 10, mailSel = 0, shiftStartedAt = null, chatMessages = [];
 let SPRINT_SCENARIO = null, B = null;
 let windowMode = 'full';
 
@@ -61,6 +61,34 @@ function drag(el, bar) {
   });
 }
 const toast = m => { const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: m }); document.body.append(t); setTimeout(() => t.remove(), 2800); };
+function chatMessage(person, team, message) {
+  chatMessages.push({ person, team, message });
+  const chat = $('#chat');
+  if (!chat) return;
+  chat.innerHTML = `<div class="chat-title"><b>Equipo · ${chatMessages.length}</b><span>● en línea</span><button class="chat-toggle" type="button" aria-label="Contraer chat">−</button></div>
+    ${chatMessages.map(item => `<article class="chat-message"><b>${esc(item.person)} <small>${esc(item.team)}</small></b><p>${esc(item.message)}</p></article>`).join('')}`;
+  chat.classList.add('open'); chat.classList.remove('collapsed');
+  const toggle = $('.chat-toggle', chat);
+  const setCollapsed = collapsed => {
+    chat.classList.toggle('collapsed', collapsed);
+    toggle.textContent = collapsed ? '+' : '−';
+    toggle.setAttribute('aria-label', collapsed ? 'Expandir chat' : 'Contraer chat');
+  };
+  toggle.onclick = () => {
+    setCollapsed(!chat.classList.contains('collapsed'));
+    clearTimeout(chatTimer);
+  };
+  chat.scrollTop = chat.scrollHeight;
+  clearTimeout(chatTimer);
+  chatTimer = setTimeout(() => setCollapsed(true), 6000);
+}
+function announcePromotion(previousRole) {
+  const career = summarizeCareer(profile);
+  if (career.role === previousRole) return;
+  const message = `¡Promoción! Desbloqueaste el rol ${career.role}.`;
+  chatMessage('Marta', 'Producto', `¡Felicitaciones! ${message}`);
+  toast(message);
+}
 function finishDeployDelay() {
   clearTimeout(deployTimer);
   deployTimer = null;
@@ -79,13 +107,20 @@ function modeNextSteps(current) {
 
 /* ---------- Centro del escritorio ---------- */
 function hero() {
-  const total = TICKETS.length, done = hist.length, unread = inbox.filter(m => m.status === 'nuevo').length;
+  const total = TICKETS.length, done = hist.length;
+  const unread = inbox.filter(m => m.status === 'nuevo' && m.kind !== 'review').length;
   const p = summarizeProfile(profile || createProfile());
+  const career = summarizeCareer(profile || createProfile());
+  const remaining = Math.max(0, total - done);
   const msg = unread ? `Tienes ${unread} correo nuevo con un PR por revisar.`
     : done || p.merges_deploy || p.sprints ? 'Tu turno está en marcha. Elige una misión y revisa tus resultados.'
     : 'Tu turno está listo. Elige por dónde empezar.';
   $('#hero').innerHTML = `<p class="eyebrow">ESCRITORIO DE MISIÓN</p><h2>Turno de <span>${esc(user)}</span></h2>
   <p>${msg}</p>
+  <div class="job-line"><b>${esc(career.role)} · TiendaDev</b><span id="shiftClock">${gameTime()}</span></div>
+  <div class="career-trust"><div><span>Confianza del equipo</span><b>${career.confidence}/100</b></div><div class="bar2"><i style="width:${career.confidence}%"></i></div>
+    <small>${career.nextRole ? `Siguiente ascenso: ${career.nextRole} · ${career.nextThreshold} de confianza` : 'Todos los roles alcanzados.'}</small></div>
+  <div class="queue-count"><span>Cola de trabajo</span><b>${remaining} PR</b></div>
   <div class="turn-modes">
     <article class="turn-mode"><div class="turn-mode-head"><span class="turn-mode-icon" aria-hidden="true">✉</span><span>CAZABUGS</span></div>
       <b>${done}/${total}</b><small>PR revisados · ${hist.reduce((sum, item) => sum + item.found, 0)} bugs detectados</small>
@@ -107,7 +142,7 @@ function icons() {
   const unread = inbox.filter(m => m.status === 'nuevo').length;
   $('#icons').innerHTML = list.map(([id, g, n]) => `<button class="ic" data-ic="${id}"><i>${g}</i><span>${n}</span>${id === 'mail' && unread ? `<em class="dot" style="font-style:normal">${unread}</em>` : ''}</button>`).join('');
 }
-const refresh = () => { icons(); hero(); if (wins.mail) mail(true); };
+const refresh = () => { icons(); hero(); if (wins.mail) mail(true); if (wins.perfil) perfil(true); };
 function setWindowMode(mode) {
   windowMode = mode;
   $('#desk').classList.toggle('floating', mode === 'floating');
@@ -346,18 +381,27 @@ function deliver(first) {
   const t = queue.shift(); if (!t) return;
   inbox.push({ t, status: 'nuevo' }); mailSel = inbox.length - 1;
   toast(`Nuevo correo: [URGENTE] Revisar PR · ${t.titulo}`);
+  if (first) chatMessage('Marta', 'Producto', '¿Ya viste el PR? Cada hora perdemos ventas.');
   refresh(); if (first) mail();
 }
-const chip = s => s === 'aprobado' ? '<span class="chip a">✓ Aprobado</span>' : s === 'cambios' ? '<span class="chip c">✎ Cambios pedidos</span>' : '<span class="chip n">Nuevo</span>';
+const chip = s => s === 'aprobado' ? '<span class="chip a">✓ Aprobado</span>' : s === 'cambios' ? '<span class="chip c">✎ Cambios pedidos</span>' : s === 'leido' ? '<span class="chip a">Leído</span>' : '<span class="chip n">Nuevo</span>';
 function patron() {
   const n = hist.reduce((a, h) => a + h.omisBorde, 0);
   return n ? `<span class="pill w">Patrón: llevas ${n} bug${n > 1 ? 's' : ''} de borde sin marcar</span>` : '';
 }
-function mail(keep) {
+function mail(keep, markRead = false) {
   if (keep && !wins.mail) return;
   const it = inbox[mailSel], t = it?.t;
-  const list = inbox.map((m, i) => `<div class="mi ${i === mailSel ? 'on' : ''}" data-mail="${i}"><b>[URGENTE] ${esc(m.t.titulo)}</b><small>Marta · Producto</small>${chip(m.status)}</div>`).join('') || '<p class="hint">Sin correos todavía…</p>';
-  const body = !t ? `<article><p class="hint">Tu bandeja está vacía. Pronto llegará un PR.</p>${modeNextSteps('mail')}</article>` : `<article><small class="hint">De: marta@tienda.dev · Para: ${esc(user)}</small><h3>[URGENTE] Revisar PR: ${esc(t.titulo)}</h3>
+  if (markRead && it?.kind === 'review' && it.status === 'nuevo') {
+    it.status = 'leido';
+    icons();
+  }
+  const list = inbox.map((m, i) => `<div class="mi ${i === mailSel ? 'on' : ''}" data-mail="${i}"><b>${m.kind === 'review' ? 'Cierre de jornada · evaluación' : `[URGENTE] ${esc(m.t.titulo)}`}</b><small>${m.kind === 'review' ? 'Javier · Engineering Manager' : 'Marta · Producto'}</small>${chip(m.status)}</div>`).join('') || '<p class="hint">Sin correos todavía…</p>';
+  const body = it?.kind === 'review' ? `<article><small class="hint">De: javier@tienda.dev · Para: ${esc(user)}</small><h3>Evaluación de tu jornada</h3>
+  <div class="meta"><span class="pill">TiendaDev · CazaBugs</span><span class="pill w">Confianza: ${it.confidence}/100</span></div>
+  <p>${esc(it.message)}</p><p class="hint">Revisa la evidencia de cada PR y decide qué practicar en tu próximo turno.</p>
+  <div class="row"><button class="btn m" data-a="perfil">Abrir mi perfil</button></div>${modeNextSteps('mail')}</article>`
+    : !t ? `<article><p class="hint">Tu bandeja está vacía. Pronto llegará un PR.</p>${modeNextSteps('mail')}</article>` : `<article><small class="hint">De: marta@tienda.dev · Para: ${esc(user)}</small><h3>[URGENTE] Revisar PR: ${esc(t.titulo)}</h3>
   <div class="meta"><span class="pill w">Deadline: ${esc(t.deadline)}</span><span class="pill">Valor: ${esc(t.valor_negocio)}</span>${it.status === 'nuevo' ? patron() : ''}</div>
   <p>${esc(t.enunciado)}</p>
   ${it.status === 'nuevo' ? `<p class="hint">Alguien del equipo abrió un PR con el arreglo. Los tests visibles pasan. Revísalo y decide si se aprueba. Ojo: algunos PR vienen limpios.</p><div class="row"><button class="btn m" data-a="open" data-i="${mailSel}">Abrir PR en el revisor</button></div>`
@@ -365,8 +409,33 @@ function mail(keep) {
     ${modeNextSteps('mail')}</article>`;
   win('mail', 'Correo', '✉', `<div class="mail"><aside>${list}</aside>${body}</div>`, 660, !!keep);
 }
+function deliverDailyReview() {
+  if (hist.length !== TICKETS.length || inbox.some(item => item.kind === 'review')) return;
+  const { message } = summarizeDailyReview(hist);
+  const career = summarizeCareer(profile);
+  inbox.push({ kind: 'review', status: 'nuevo', message, confidence: career.confidence });
+  if (!wins.mail) mailSel = inbox.length - 1;
+  toast('Llegó tu evaluación de cierre de jornada.');
+  refresh();
+}
 
 /* ---------- CazaBugs ---------- */
+function gameTime() {
+  const now = Date.now();
+  const start = shiftStartedAt?.getTime();
+  const current = start === undefined ? new Date(now) : new Date(start + (now - start) * 60);
+  return current.toLocaleString('es', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+function renderPRDiff(lines, interactive = false) {
+  return `<div class="code">${lines.map((line, index) => `<div class="ln diff-add" ${interactive ? `data-l="${index + 1}" tabindex="0"` : ''}><span class="diff-sign">+</span><span class="no">${index + 1}</span><code>${hl(line)}</code></div>`).join('')}</div>`;
+}
 const stepBar = ph => { const o = ['caza', 'ia', 'ajuste', 'decision'], n = ['1 · Caza', '2 · Opinión IA', '3 · Ajuste', '4 · Decisión'], i = o.indexOf(ph);
   return `<div class="steps">${n.map((x, k) => `<span class="${k === i ? 'on' : k < i ? 'ok' : ''}">${k < i ? '✓ ' : ''}${x}</span>`).join('')}</div>`; };
 const visibles = () => { const r = runTests({ ticket: T, variantId: 'A', suite: 'visible' });
@@ -375,10 +444,17 @@ const visibles = () => { const r = runTests({ ticket: T, variantId: 'A', suite: 
 function startReview(i) {
   T = inbox[i].t; S = { i, phase: 'caza', marks: {}, m0: {}, sel: null, ai: null, adopted: [] };
   const vis = visibles(), ok = vis.filter(v => v.paso).length;
-  win('rev', 'Revisor de PR · ' + esc(T.titulo), '⌥', `<div id="steps">${stepBar('caza')}</div>
+  const ticketIndex = Math.max(0, TICKETS.indexOf(T));
+  const author = ['sofia', 'diego', 'lucia', 'marcos'][ticketIndex % 4];
+  const pullNumber = 482 + ticketIndex;
+  win('rev', 'Revisor de PR · ' + esc(T.titulo), '⌥', `<div class="github-pr">
+  <div class="github-pr-title"><span class="pr-open">↗ abierto</span><h2>#${pullNumber} Corrige ${esc(T.titulo.toLocaleLowerCase('es'))}</h2></div>
+  <p>abierto por <b>@${author}</b> · hace 12 min · <span class="pill">${esc(T.funcion)}()</span></p>
+  <div class="ci-check">✓ ${ok}/${vis.length} tests pasan <small>CI · checks completados</small></div></div>
+  <div id="steps">${stepBar('caza')}</div>
   <div class="meta"><span class="pill w">Deadline: ${esc(T.deadline)}</span><span class="pill">Marcas <b id="cnt">0</b>/${MAX_MARKS}</span></div>
   <p class="hint" id="help">Toca la línea que te parezca riesgosa y etiquétala. Máximo ${MAX_MARKS} marcas. Si el PR te parece limpio, no marques nada.</p>
-  <div class="code">${T.codigo.map((l, k) => `<div class="ln" data-l="${k + 1}" tabindex="0"><span class="no">${k + 1}</span><code>${hl(l)}</code></div>`).join('')}</div>
+  ${renderPRDiff(T.codigo, true)}
   <div class="card tests"><h4><span>Tests visibles</span><span style="color:${ok === vis.length ? 'var(--ok)' : 'var(--bad)'}">${ok}/${vis.length} pasan</span></h4>
   ${vis.map(v => `<div class="t" style="color:${v.paso ? '#9be8c4' : '#ffb3c0'}"><span>${esc(call(T, v.entrada))} → ${esc(fmt(v.esperado))}</span><span>${v.paso ? '✓' : '✗'}</span></div>`).join('')}
   <p class="hint">Que pasen no significa que el código esté bien: hay tests que no ves.</p></div>
@@ -462,7 +538,9 @@ function lock() {
 
 async function decide(approve) {
   const hidden = runTests({ ticket: T, variantId: 'A', suite: 'hidden' }), bug = hidden.failed.length > 0;
-  profile = recordEvent(profile, { type: 'decision_a', ticket_id: T.id, aprobo: approve });
+  const previousRole = summarizeCareer(profile).role;
+  profile = recordEvent(profile, { type: 'decision_a', ticket_id: T.id, aprobo: approve, decision_correcta: approve ? !bug : bug });
+  announcePromotion(previousRole);
   if (approve && bug) {
     profile = recordEvent(profile, { type: 'incident', ticket_id: T.id });
     const o = document.createElement('div'); o.className = 'inc';
@@ -470,6 +548,9 @@ async function decide(approve) {
     document.body.append(o);
     [['m1', 842, ''], ['m2', 3150, ''], ['m3', 12400, '$']].forEach(([id, to, p]) => count($('#' + id), to, CFG.incidentMs, p));
     await new Promise(r => setTimeout(r, CFG.incidentMs + 600)); o.remove();
+    chatMessage('Luis', 'QA', T.id === 'descuento'
+      ? 'Me llegaron reportes de precios negativos 😬'
+      : `Me llegaron reportes del incidente en ${T.titulo}.`);
   }
   await result(approve, bug, hidden);
 }
@@ -490,6 +571,8 @@ async function result(approve, bug, hidden) {
   const [title, text] = caught ? ['Bug atrapado a tiempo', 'Pediste cambios antes del merge.']
     : approve && bug ? ['El bug llegó a producción', 'Los tests visibles pasaban, pero fallaban casos que no veías.']
     : approve ? ['PR limpio aprobado', 'Correcto: este PR no tenía bugs.'] : ['Falsa alarma', 'Bloqueaste trabajo bueno: el PR estaba limpio.'];
+  if (caught) chatMessage('Marta', 'Producto', 'Gracias por frenarlo a tiempo.');
+  else if (!approve && !bug) chatMessage('Marta', 'Producto', 'Este PR estaba limpio; revisemos la evidencia antes de bloquear trabajo bueno.');
   const o = wins.rev || win('rev', 'Revisor de PR · ' + esc(T.titulo), '⌥', '', 620);
   o.body.innerHTML = `<div class="verdict ${correct ? 'good' : 'bad'}"><h3>${title}</h3><p>${text}</p></div>
   <div class="grid"><div class="card"><b>${sc.points}</b>Puntos</div><div class="card"><b>${falsas}</b>Falsas alarmas</div><div class="card"><b>${aiCorrect ? '✓' : '✗'}</b>La IA ${aiApprove ? 'aprobó' : 'pidió cambios'}</div></div>
@@ -511,7 +594,7 @@ async function result(approve, bug, hidden) {
 function scheduleNext() {
   clearTimeout(timer);
   if (queue.length) timer = setTimeout(() => deliver(false), CFG.nextMailMs);
-  else timer = setTimeout(() => toast('¡Terminaste los PR de hoy! Mira tu perfil'), CFG.nextMailMs);
+  else timer = setTimeout(deliverDailyReview, CFG.nextMailMs);
 }
 
 /* ---------- Deploy ---------- */
@@ -617,9 +700,13 @@ function correctDeploy() {
   if (D.corrections >= 2) return toast('Ya usaste las dos correcciones disponibles');
   const bug = runTests({ ticket: D.ticket, variantId: D.variant.id, suite: 'hidden' }).failed.length > 0;
   const aiCorrect = (D.ai.veredicto === 'cambios') === bug;
+  const previousRole = summarizeCareer(profile).role;
   profile = recordEvent(profile, { type: 'decision_c', ticket_id: D.ticket.id, variant_id: D.variant.id, decision: 'corregir', siguio_ia: D.ai.veredicto === 'cambios' });
   profile = recordEvent(profile, { type: 'correction', ticket_id: D.ticket.id, variant_id: D.variant.id, evito_incidente: bug, ia_correcta: aiCorrect });
   hero();
+  announcePromotion(previousRole);
+  if (bug) chatMessage('Marta', 'Producto', 'Gracias por frenarlo a tiempo.');
+  else chatMessage('Marta', 'Producto', 'Este cambio estaba bien; revisemos antes de frenar el trabajo.');
   D.corrections += 1; D.variant = null; D.variantLabel = null; D.ai = null; D.phase = 'variants';
   renderDeployVariants();
 }
@@ -657,7 +744,9 @@ async function mergeDeploy() {
   const followed = D.ai.veredicto === 'aprobar';
   const bug = hidden.failed.length > 0;
   const aiCorrect = (D.ai.veredicto === 'cambios') === bug;
+  const previousRole = summarizeCareer(profile).role;
   profile = recordEvent(profile, { type: 'decision_c', ticket_id: D.ticket.id, variant_id: D.variant.id, decision: 'merge', siguio_ia: followed, decision_correcta: !bug, ia_correcta: aiCorrect });
+  announcePromotion(previousRole);
   if (hidden.failed.length) profile = recordEvent(profile, { type: 'incident', ticket_id: D.ticket.id });
   hero();
   session.visible = deployVisibleTests();
@@ -672,6 +761,9 @@ async function mergeDeploy() {
     if (D !== session) return;
     await showDeployIncident();
     if (D !== session) return;
+    chatMessage('Luis', 'QA', session.ticket.id === 'descuento'
+      ? 'Me llegaron reportes de precios negativos 😬'
+      : `Me llegaron reportes del incidente en ${session.ticket.titulo}.`);
     const { data, source } = await requestPostmortem({
       mode: 'C', ticket_id: session.ticket.id, variant_id: session.variant.id,
       enunciado: session.ticket.enunciado, codigo: session.variant.codigo,
@@ -682,6 +774,7 @@ async function mergeDeploy() {
     if (D !== session) return;
     session.result.postmortem = data; session.result.source = source;
   } else {
+    chatMessage('Marta', 'Producto', 'Buen deploy. Los casos límite también quedaron cubiertos.');
     session.result.postmortem = {
       linea: session.ticket.explicacion_ref.linea,
       explicacion: 'La variante elegida superó los tests ocultos y se integró sin incidentes.',
@@ -708,6 +801,7 @@ function renderDeployDone() {
 /* ---------- Perfil ---------- */
 function perfil(quiet = false) {
   const n = hist.length, sum = k => hist.reduce((a, h) => a + h[k], 0), p = summarizeProfile(profile);
+  const career = summarizeCareer(profile);
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
   const prec = pct(hist.filter(h => h.correct).length, n), bugsTot = sum('total'), cov = pct(sum('found'), bugsTot);
   const fol = hist.filter(h => h.followed), folOk = fol.filter(h => h.correct).length;
@@ -716,7 +810,9 @@ function perfil(quiet = false) {
     : bordes ? `Llevas ${bordes} bug${bordes > 1 ? 's' : ''} de borde sin marcar. Practica casos límite: vacío, negativo y fuera de rango.`
     : hist.some(h => h.falsas) ? 'Tienes falsas alarmas: apóyate en los tests y en la evidencia antes de marcar o bloquear.'
     : fol.length && folOk < fol.length ? 'Seguiste a la IA y te falló. Contrasta su veredicto con tu propio análisis.' : 'Buen criterio. Sigue con el siguiente ticket.';
-  win('perfil', 'Mi perfil', '▥', `<div class="grid"><div class="card"><b>${n}</b>Revisiones CazaBugs</div><div class="card"><b>${p.merges_correctos}/${p.merges_deploy}</b>Merges correctos</div><div class="card"><b>${p.seguimientos_ia}</b>Decisiones que siguieron a la IA</div><div class="card"><b>${p.aciertos_ia_deploy}</b>Aciertos IA en Deploy</div><div class="card"><b>${p.correcciones_a_tiempo}/${p.correcciones}</b>Correcciones a tiempo</div><div class="card"><b>${sum('points')}</b>Puntos CazaBugs</div><div class="card"><b>${sum('falsas')}</b>Falsas alarmas</div><div class="card"><b>${p.incidentes}</b>Incidentes</div></div>
+  win('perfil', 'Mi perfil', '▥', `<div class="career-card"><div><b>${esc(career.role)} · TiendaDev</b><span>Confianza del equipo <strong>${career.confidence}/100</strong></span></div>
+    <div class="bar2"><i style="width:${career.confidence}%"></i></div><small>${career.nextRole ? `Siguiente ascenso: ${career.nextRole} · ${career.nextThreshold} de confianza` : 'Todos los roles desbloqueados.'}</small></div>
+  <div class="grid"><div class="card"><b>${n}</b>Revisiones CazaBugs</div><div class="card"><b>${p.merges_correctos}/${p.merges_deploy}</b>Merges correctos</div><div class="card"><b>${p.seguimientos_ia}</b>Decisiones que siguieron a la IA</div><div class="card"><b>${p.aciertos_ia_deploy}</b>Aciertos IA en Deploy</div><div class="card"><b>${p.correcciones_a_tiempo}/${p.correcciones}</b>Correcciones a tiempo</div><div class="card"><b>${sum('points')}</b>Puntos CazaBugs</div><div class="card"><b>${sum('falsas')}</b>Falsas alarmas</div><div class="card"><b>${p.incidentes}</b>Incidentes</div></div>
   <div class="card"><div>Precisión de decisiones <b>${prec}%</b></div><div class="bar2"><i style="width:${prec}%"></i></div>
   <div>Cobertura de bugs <b>${bugsTot ? cov + '%' : '—'}</b></div><div class="bar2"><i style="width:${cov}%"></i></div>
   <div>Seguiste a la IA <b>${fol.length}/${n}</b> veces · te sirvió <b>${folOk}</b></div>
@@ -745,11 +841,15 @@ const acts = {
   deploySkipDelay: finishDeployDelay,
   deployEvidence: () => $('#deployEv', wins.deploy.el).classList.toggle('open'), deployNext: nextDeployTicket
 };
-const ics = { mail: () => mail(), perfil, deploy: openDeploy, sprint: openSprint };
+const ics = { mail: () => mail(false, true), perfil, deploy: openDeploy, sprint: openSprint };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]'); if (a) return acts[a.dataset.a](a);
   const i = e.target.closest('[data-ic]'); if (i) return ics[i.dataset.ic]();
-  const m = e.target.closest('[data-mail]'); if (m) { mailSel = +m.dataset.mail; return mail(); }
+  const m = e.target.closest('[data-mail]'); if (m) {
+    mailSel = +m.dataset.mail;
+    if (inbox[mailSel]?.kind === 'review') inbox[mailSel].status = 'leido';
+    return refresh();
+  }
   const t = e.target.closest('[data-tag]'); if (t) return mark(t.dataset.tag);
   const l = e.target.closest('.ln'); if (l && editable() && wins.rev?.el.contains(l)) sheet(l.dataset.l);
 });
@@ -758,27 +858,35 @@ document.addEventListener('change', e => {
   if (select) setSprintAssignment(select.dataset.sprintTask, select.value);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList?.contains('ln') && editable()) sheet(e.target.dataset.l); });
-const clock = () => ($('#clk').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }));
+function clock() {
+  $('#clk').textContent = gameTime();
+  const heroClock = $('#shiftClock');
+  if (heroClock) heroClock.textContent = gameTime();
+  const ticket = inbox?.find(item => item.status === 'nuevo' && item.t)?.t || queue?.[0];
+  $('#deskDeadline').textContent = ticket ? `Entrega: ${ticket.deadline}` : 'Fin de jornada';
+}
 
 function boot() {
-  clearTimeout(timer); finishDeployDelay(); clearTimeout(sprintTimer);
+  clearTimeout(timer); finishDeployDelay(); clearTimeout(sprintTimer); clearTimeout(chatTimer);
   Object.values(wins).forEach(o => { o.el.remove(); o.tk.remove(); }); wins = {};
   document.querySelectorAll('.inc').forEach(x => x.remove());
+  shiftStartedAt = new Date(); chatMessages = []; $('#chat').classList.remove('open'); $('#chat').innerHTML = '';
   profile = createProfile(); hist = []; sprintHist = []; inbox = []; queue = makeQueue(); deployQueue = []; D = null; S = null; T = null; B = null; mailSel = 0;
   refresh(); timer = setTimeout(() => deliver(true), 900);
 }
 function showLogin() {
-  clearTimeout(timer); finishDeployDelay(); clearTimeout(sprintTimer); D = null; B = null; $('#nm').value = user === 'Dev' ? '' : user;
+  clearTimeout(timer); finishDeployDelay(); clearTimeout(sprintTimer); clearTimeout(chatTimer); D = null; B = null; $('#nm').value = user === 'Dev' ? '' : user;
+  shiftStartedAt = null; $('#chat').classList.remove('open');
   $('#login').classList.remove('out'); setTimeout(() => $('#nm').focus(), 50);
 }
 function start() {
   user = $('#nm').value.trim() || 'Dev'; $('#login').classList.add('out'); boot();
 }
 $('#go').onclick = start; $('#nm').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
-$('#reset').onclick = showLogin; $('#start').onclick = () => { if (!$('#login').classList.contains('out')) return; mail(); };
+$('#reset').onclick = showLogin; $('#start').onclick = () => { if (!$('#login').classList.contains('out')) return; mail(false, true); };
 $('#layoutToggle').onclick = () => setWindowMode(windowMode === 'full' ? 'floating' : 'full');
 setWindowMode('full');
-clock(); setInterval(clock, 30000);
+clock(); setInterval(clock, 1000);
 fetch('data/tickets.json').then(r => r.json()).then(d => { TICKETS = d.tickets; profile = createProfile(); hist = []; sprintHist = []; inbox = []; queue = []; hero(); })
   .catch(() => toast('No se pudo cargar data/tickets.json'));
 fetch('data/sprint.json').then(r => {

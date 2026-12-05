@@ -21,15 +21,17 @@
 
 **Para quién:** estudiantes de programación, bootcamps, universidades y equipos que incorporan desarrolladores junior.
 
-**Qué cambia:** la persona puede recorrer tres misiones conectadas —revisar un PR, desplegar una variante o liderar un sprint— en el orden que prefiera. El turno reúne las tres misiones y sus métricas en un panel de inicio; las actividades se abren a pantalla completa por defecto y se puede alternar a ventanas flotantes. Los accesos desde el escritorio y los enlaces al terminar una misión permiten cambiar de rol sin perder el perfil compartido. Cada resultado muestra evidencia; la decisión final sigue siendo de quien juega.
+**Qué cambia:** la persona puede recorrer tres misiones conectadas —revisar un PR, desplegar una variante o liderar un sprint— en el orden que prefiera. El turno reúne las misiones y su progreso en un panel; las actividades se abren a pantalla completa por defecto y se puede alternar a ventanas flotantes. La progresión de Junior a Semi-senior y Tech Lead representa la confianza ganada en esta sesión, sin bloquear modos ni sustituir el criterio profesional. Cada resultado muestra evidencia; la decisión final sigue siendo de quien juega.
 
 ## 2. Cómo probar la solución — criterio B
 
 La interfaz de escritorio ofrece un panel del turno con métricas de CazaBugs, Deploy y Sprint, accesos directos a las tres misiones y un perfil completo. Las misiones se abren a pantalla completa por defecto; el control de diseño de la barra inferior permite alternar a ventanas flotantes y volver al modo maximizado. Los iconos del escritorio también permiten abrir cada modo. Al iniciar o terminar un ciclo se sugieren los otros modos. No hay un orden obligatorio y el perfil de la sesión es compartido:
 
-- **CazaBugs:** abre los PR que llegan al correo, permite marcar hasta tres líneas, consultar y ajustar una vez la opinión de IA, y decidir si aprobar o pedir cambios. Los tests ocultos determinan el resultado y la puntuación.
+- **CazaBugs:** abre los PR que llegan al correo, con encabezado, autor, checks de CI y diff visual. Permite marcar hasta tres líneas, consultar y ajustar una vez la opinión de IA, y decidir si aprobar o pedir cambios. Los tests ocultos determinan el resultado y la confianza del equipo; los mensajes fijos de Marta y QA comunican consecuencias sin usar IA.
 - **Deploy:** permite comparar el código de las tres variantes A/B/C, cuyas letras se asignan al azar en cada ejercicio y sesión, y elegir una sin pistas en sus títulos. Después puedes revisar su PR con la misma IA y hacer merge o corregir (máximo dos correcciones). El merge ejecuta los tests ocultos; si fallan, aparece un incidente diferido y un post-mortem con evidencia.
 - **Liderazgo de Sprint:** asigna tres tareas a tres perfiles, simula el sprint día por día y compara la puntuación con las seis permutaciones posibles. Permite consultar, aplicar o ignorar una sugerencia de IA; el resultado muestra factores y evidencia del motor, y el perfil registra puntos acumulados y resultados por sprint durante la sesión.
+
+La carrera comienza en **Dev Junior · TiendaDev**: confianza de 65 alcanza Semi-senior y 80 alcanza Tech Lead. La confianza inicia en 50, suma 8 por una decisión correcta y resta 12 por una incorrecta, limitada a 0–100; los ascensos se conservan durante el turno, pero los tres modos siguen disponibles en cualquier orden. El reloj parte de la fecha y hora locales actuales y avanza un minuto simulado por segundo real; los deadlines son presión visual, no bloquean la sesión. Al terminar los cuatro PR llega un correo fijo del manager con una recomendación calculada desde los casos límite que se dejaron pasar.
 
 Ante fallo de red o respuesta inválida, se muestra el texto fijo del ticket o del escenario. La IA no decide el resultado: el motor determinista ejecuta las implementaciones locales y conserva la evidencia. Los tests de tickets, motor, puntuación, perfil, Worker y respaldos se comprueban con `npm test`. No hay enlace público del juego.
 
@@ -70,6 +72,8 @@ La integración ofrece `/review` y `/postmortem` para CazaBugs y Deploy, y `/ass
 
 El jugador conserva la decisión final; la puntuación, el resultado de producción y el incidente siguen determinados por el motor, no por el modelo de IA. El panel del turno y su vista de métricas presentan el progreso de los tres modos sin cambiar las decisiones ni los resultados de los motores.
 
+La progresión de rol y la confianza del equipo también son deterministas: se derivan de las decisiones correctas o incorrectas del motor y muestran el avance profesional sin restringir el acceso a los modos. El mini chat y el correo de cierre usan mensajes fijos por resultado; no envían texto al modelo ni agregan solicitudes, modelos o riesgos de IA.
+
 ## 4. Viabilidad — criterio D
 
 - **Costo previsto para la demo:** objetivo de $0 usando planes gratuitos de hosting y del proveedor de IA, sujeto a sus cuotas y condiciones vigentes; no se garantiza costo cero si se exceden.
@@ -77,6 +81,7 @@ El jugador conserva la decisión final; la puntuación, el resultado de producci
 - **Simulación:** Deploy aleatoriza las etiquetas A/B/C en cada ticket y sesión, mantiene el código de las tres opciones disponible para comparar y muestra un incidente después de 10 segundos (o antes si se salta la espera); ajustar `deployIncidentMs` en `js/ui/app.js` para cambiar el plazo.
 - **Recorrido entre modos:** las misiones se pueden iniciar o alternar sin orden obligatorio; el perfil conserva el progreso mientras no se reinicie la sesión.
 - **Interfaz:** el modo de pantalla completa es el predeterminado; se puede cambiar en cualquier momento a ventanas flotantes desde la barra inferior. En pantallas pequeñas, las misiones ocupan el espacio disponible para mantener legibles los controles.
+- **Reloj y confianza:** el reloj acelerado y los plazos del ticket son señales de urgencia, no bloqueos. La confianza representa solo esta sesión de práctica; no mide desempeño profesional real.
 - **Privacidad y seguridad:** no se solicitan datos personales; las claves no se incluyen en el repositorio ni en el navegador. Los tickets usan datos de prueba y fragmentos de código preparados por el equipo. El Worker es público: CORS restringe orígenes de navegador, pero no autentica clientes ni evita solicitudes directas; añadir límites de uso antes de difundirlo ampliamente.
 - **Alcance del simulador:** el sprint usa tres perfiles ficticios, tres tareas y fórmulas deterministas explícitas. El resultado orienta una conversación de equipo; no reemplaza estimaciones ni decisiones profesionales reales.
 - **Siguiente paso para un piloto:** ampliar tickets y escenarios, medir el uso/costo real y evaluar cuentas de usuario solo si hacen falta.
@@ -88,7 +93,7 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 
 | Componente | Origen y licencia | Estado |
 |---|---|---|
-| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | CazaBugs, Deploy (comparación de código y etiquetas aleatorias), Sprint, panel de turno con métricas, vistas a pantalla completa o ventanas flotantes, navegación entre modos y perfil de sesión compartido |
+| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | CazaBugs con PR/diff, chat fijo, correo de cierre, confianza y progresión de roles; Deploy, Sprint, panel de turno, vistas a pantalla completa o ventanas flotantes, navegación libre y perfil compartido |
 | Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
 | Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
 | Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker para A y B; juego pendiente |

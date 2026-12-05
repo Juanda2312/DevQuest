@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { scoreReview } from "../js/engine/scoring.js";
-import { createProfile, recordEvent, summarizeProfile } from "../js/engine/profile.js";
+import { createProfile, recordEvent, summarizeCareer, summarizeDailyReview, summarizeProfile } from "../js/engine/profile.js";
 import { runTests } from "../js/engine/tests.js";
 import { assignVariantLabels } from "../js/engine/variants.js";
 
@@ -171,6 +171,43 @@ test("el perfil resume decisiones, seguimiento de IA y merges correctos de Deplo
     sugerencias_ia_utiles: 0,
     correcciones_a_tiempo: 1
   });
+});
+
+test("la confianza cambia con las decisiones y conserva los ascensos ya desbloqueados", () => {
+  let profile = createProfile();
+  assert.deepEqual(summarizeCareer(profile), {
+    confidence: 50,
+    role: "Dev Junior",
+    nextRole: "Semi-senior",
+    nextThreshold: 65
+  });
+
+  for (let index = 0; index < 2; index += 1) {
+    profile = recordEvent(profile, { type: "decision_a", decision_correcta: true });
+  }
+  assert.deepEqual(summarizeCareer(profile), {
+    confidence: 66,
+    role: "Semi-senior",
+    nextRole: "Tech Lead",
+    nextThreshold: 80
+  });
+
+  profile = recordEvent(profile, { type: "decision_a", decision_correcta: false });
+  assert.equal(summarizeCareer(profile).confidence, 54);
+  assert.equal(summarizeCareer(profile).role, "Semi-senior");
+  for (let index = 0; index < 4; index += 1) {
+    profile = recordEvent(profile, { type: "decision_a", decision_correcta: true });
+  }
+  assert.equal(summarizeCareer(profile).role, "Tech Lead");
+});
+
+test("el correo de cierre recomienda practicar según los bugs de borde omitidos", () => {
+  assert.deepEqual(summarizeDailyReview([{ omisBorde: 1 }, { omisBorde: 1 }]), {
+    missedBorderBugs: 2,
+    message: "Esta semana dejaste pasar 2 bugs de borde. Te recomiendo practicar casos límite."
+  });
+  assert.match(summarizeDailyReview([{ omisBorde: 0 }]).message, /no dejaste pasar bugs de borde/);
+  assert.throws(() => summarizeDailyReview([{ omisBorde: -1 }]), /no negativas/);
 });
 
 

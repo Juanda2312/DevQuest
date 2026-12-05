@@ -52,7 +52,8 @@
   <section class="hero" id="hero" aria-live="polite"></section>
   <nav class="icons" id="icons"></nav>
 </div>
-<footer class="bar"><button class="start" id="start">◆ DevQuest</button><div class="tasks" id="tasks"></div><button class="layout-toggle" id="layoutToggle" type="button" aria-pressed="false" title="Diseño: pantalla completa">▣ Pantalla completa</button><button class="rst" id="reset">↺ Reiniciar</button><time id="clk"></time></footer>
+<footer class="bar"><button class="start" id="start">◆ DevQuest</button><div class="tasks" id="tasks"></div><span class="shift-rate" title="Cada segundo real equivale a un minuto de jornada">⌛ 1 min/s</span><span class="desk-deadline" id="deskDeadline">Entrega: hoy 6 p. m.</span><button class="layout-toggle" id="layoutToggle" type="button" aria-pressed="false" title="Diseño: pantalla completa">▣ Pantalla completa</button><button class="rst" id="reset">↺ Reiniciar</button><time id="clk" aria-label="Reloj de jornada"></time></footer>
+<aside class="mini-chat" id="chat" aria-live="polite" aria-label="Chat del equipo"></aside>
 <script>
   globalThis.DEVQUEST_WORKER_URL = "https://devquest-ai-proxy.devquest-synnous025.workers.dev";
 </script>
