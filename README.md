@@ -29,7 +29,7 @@ La interfaz de escritorio ofrece tres ciclos:
 
 - **CazaBugs:** abre los PR que llegan al correo, permite marcar hasta tres líneas, consultar y ajustar una vez la opinión de IA, y decidir si aprobar o pedir cambios. Los tests ocultos determinan el resultado y la puntuación.
 - **Deploy:** permite elegir una variante preparada, revisar su PR con la misma IA y hacer merge o corregir (máximo dos correcciones). El merge ejecuta los tests ocultos; si fallan, aparece un incidente diferido y un post-mortem con evidencia.
-- **Liderazgo de Sprint:** asigna tres tareas a tres perfiles, simula el sprint día por día y compara la puntuación con las seis permutaciones posibles. Permite consultar, aplicar o ignorar una sugerencia de IA; el resultado muestra factores y evidencia del motor.
+- **Liderazgo de Sprint:** asigna tres tareas a tres perfiles, simula el sprint día por día y compara la puntuación con las seis permutaciones posibles. Permite consultar, aplicar o ignorar una sugerencia de IA; el resultado muestra factores y evidencia del motor, y el perfil registra puntos acumulados y resultados por sprint durante la sesión.
 
 Ante fallo de red o respuesta inválida, se muestra el texto fijo del ticket o del escenario. La IA no decide el resultado: el motor determinista ejecuta las implementaciones locales y conserva la evidencia. Los tests de tickets, motor, puntuación, perfil, Worker y respaldos se comprueban con `npm test`. No hay enlace público del juego.
 

@@ -46,6 +46,8 @@ export function summarizeProfile(profile) {
     incidentes: count("incident"),
     correcciones: count("correction"),
     sprints: sprintEvents.length,
+    puntos_sprint: sprintEvents.reduce((sum, event) =>
+      sum + (Number.isFinite(event.puntos) ? event.puntos : 0), 0),
     asignaciones_sprint: sprintEvents.reduce((sum, event) => sum + (event.asignaciones || 0), 0),
     sprints_optimos: sprintEvents.filter((event) => event.optimo).length,
     sugerencias_ia_seguidas: sprintEvents.filter((event) => event.siguio_ia).length,

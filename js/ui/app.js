@@ -265,6 +265,7 @@ async function finishSprint() {
     a_tiempo: totals.a_tiempo,
     estres: totals.estres
   });
+  if (wins.perfil) perfil(true);
   current.phase = 'results';
   renderSprint();
   const request = {
@@ -641,7 +642,7 @@ function renderDeployDone() {
 }
 
 /* ---------- Perfil ---------- */
-function perfil() {
+function perfil(quiet = false) {
   const n = hist.length, sum = k => hist.reduce((a, h) => a + h[k], 0), p = summarizeProfile(profile);
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
   const prec = pct(hist.filter(h => h.correct).length, n), bugsTot = sum('total'), cov = pct(sum('found'), bugsTot);
@@ -657,10 +658,10 @@ function perfil() {
   <div>Seguiste a la IA <b>${fol.length}/${n}</b> veces · te sirvió <b>${folOk}</b></div>
   <div>Marcas hechas <b>${p.lineas_marcadas}</b> · Adoptadas de la IA <b>${p.marcas_ia_adoptadas}</b></div></div>
   ${n ? `<div class="card"><b>PR revisados</b>${hist.map(h => `<div class="it" style="display:flex;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(h.titulo)}</span><span>${h.incident ? '💥 incidente' : h.correct ? '✓ bien decidido' : '✗ falsa alarma'}</span></div>`).join('')}</div>` : ''}
-  <div class="card"><b>Liderazgo de Sprint</b><p>${p.sprints} sprint(s) · ${p.asignaciones_sprint} asignaciones · ${p.sprints_optimos} con puntuación óptima</p>
+  <div class="card"><b>Liderazgo de Sprint</b><p>${p.sprints} sprint(s) · ${p.puntos_sprint} puntos acumulados · ${p.asignaciones_sprint} asignaciones · ${p.sprints_optimos} con puntuación óptima</p>
     <p class="hint">Sugerencias de IA seguidas: ${p.sugerencias_ia_seguidas} · superiores al respaldo: ${p.sugerencias_ia_utiles}</p>
     ${sprintHist.map(item => `<div class="it" style="display:flex;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(item.titulo)}</span><span>${item.puntos} pts · ${item.bugs} bug(s) · estrés ${item.estres}%</span></div>`).join('')}</div>
-  <div class="card"><b>Qué practicar</b><p class="hint">${rec}</p></div>`, 480);
+  <div class="card"><b>Qué practicar</b><p class="hint">${rec}</p></div>`, 480, quiet);
 }
 
 /* ---------- Arranque ---------- */
