@@ -20,12 +20,12 @@ function ticketFrom(input, options) {
   return ticket;
 }
 
-function fallbackReview(ticket, variantId) {
+function fallbackReview(ticket, variantId, lineCount) {
   const entry = ticket.comentarios_respaldo?.find((item) => item.variant_id === variantId);
   if (!entry) throw new TypeError(`El ticket no tiene texto de respaldo para la variante ${variantId}.`);
   return validateReview(
     { comentarios: entry.comentarios, veredicto: entry.veredicto, resumen: entry.resumen },
-    ticket.codigo.length,
+    lineCount,
   );
 }
 
@@ -66,7 +66,11 @@ function withoutLocalTicket(input) {
 
 export async function requestReview(input, options = {}) {
   const ticket = ticketFrom(input, options);
-  const fallback = () => fallbackReview(ticket, input.variant_id);
+  if (!Array.isArray(input.codigo) || input.codigo.length === 0) {
+    throw new TypeError("Se requiere el código de la variante para validar la respuesta.");
+  }
+  const lineCount = input.codigo.length;
+  const fallback = () => fallbackReview(ticket, input.variant_id, lineCount);
   const requestBody = withoutLocalTicket(input);
   let url;
   try {
@@ -79,7 +83,7 @@ export async function requestReview(input, options = {}) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const value = await postJson(`${url}/review`, requestBody);
-      return { data: validateReview(value, ticket.codigo.length), source: "worker" };
+      return { data: validateReview(value, lineCount), source: "worker" };
     } catch {
       if (attempt === 1) return { data: fallback(), source: "fallback" };
     }
