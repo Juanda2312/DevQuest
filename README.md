@@ -121,12 +121,13 @@ El código del proyecto se publica bajo MIT; el titular de copyright está indic
 
 | Integrante | Responsabilidad prevista |
 |---|---|
-| Persona 1 | UI y flujo de juego |
-| Persona 2 | Motor, tickets y tests |
-| Persona 3 | Worker, IA y despliegue |
+| José Manuel Bedoya | UI y flujo de juego |
+| Juan David Tapiero | Motor, tickets y tests |
+| Sanitago Torres | Worker, IA y despliegue |
 
 Los nombres se añadirán cuando el equipo confirme cómo presentarlos.
 
 ## Demo
 
-La demo interactiva está publicada en [GitHub Pages](https://juanda2312.github.io/ct-082-synnous/). Todavía no hay video; si se graba uno para la entrega, se añadirá aquí.
+- **Juego (GitHub Pages):** [juanda2312.github.io/ct-082-synnous](https://juanda2312.github.io/ct-082-synnous/)
+- **Video de presentación (menos de 3 min):** [youtu.be/e9owaOAJjOc](https://youtu.be/e9owaOAJjOc)
