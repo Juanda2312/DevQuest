@@ -108,7 +108,12 @@ test("el perfil agrega eventos sin mutar el estado anterior", () => {
     variantes_seleccionadas: 0,
     decisiones_c: 0,
     incidentes: 1,
-    correcciones: 0
+    correcciones: 0,
+    sprints: 0,
+    asignaciones_sprint: 0,
+    sprints_optimos: 0,
+    sugerencias_ia_seguidas: 0,
+    sugerencias_ia_utiles: 0
   });
   assert.throws(() => recordEvent(updated, { type: "unknown" }), /desconocido/);
 });

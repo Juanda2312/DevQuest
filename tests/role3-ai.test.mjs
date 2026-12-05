@@ -1,8 +1,20 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import worker from "../worker/index.js";
-import { requestPostmortem, requestReview } from "../js/ai/client.js";
-import { validatePostmortem, validateReview } from "../js/ai/validate.js";
+import {
+  requestAssignmentSuggestion,
+  requestPostmortem,
+  requestReview,
+  requestSprintRetrospective
+} from "../js/ai/client.js";
+import {
+  validateAssignmentSuggestion,
+  validatePostmortem,
+  validateReview,
+  validateSprintRetrospective
+} from "../js/ai/validate.js";
+import { calculateSprint } from "../js/engine/sprint.js";
 
 const ticket = {
   codigo: ["function applyDiscount(price, pct) {", "  return price - (price * pct) / 100;", "}"],
@@ -29,6 +41,31 @@ const reviewInput = {
     obtenido: { tipo: "numero", valor: 90 },
     paso: true,
   }],
+};
+const sprintScenario = JSON.parse(
+  await readFile(new URL("../data/sprint.json", import.meta.url), "utf8")
+).escenario;
+const assignmentInput = {
+  mode: "B",
+  scenario_id: sprintScenario.id,
+  dias_sprint: sprintScenario.duracion_dias,
+  ritmo_base: sprintScenario.ritmo_base,
+  umbral_bug: sprintScenario.umbral_bug,
+  desarrolladores: sprintScenario.desarrolladores.map(({ id, rol, nivel, carga, dependencia_ia, habilidades }) =>
+    ({ id, rol, nivel, carga, dependencia_ia, habilidades })),
+  tareas: sprintScenario.tareas.map(({ id, titulo, descripcion, requisitos, horas, prioridad, deadline_dias, dificultad }) =>
+    ({ id, titulo, descripcion, requisitos, horas, prioridad, deadline_dias, dificultad }))
+};
+const sprintResult = calculateSprint(sprintScenario, sprintScenario.sugerencia_respaldo.asignaciones);
+const retrospectiveInput = {
+  mode: "B",
+  scenario_id: sprintScenario.id,
+  resultado: {
+    puntos: sprintResult.totales.puntos,
+    optimo_puntos: 9.252,
+    asignaciones: sprintResult.tareas.map(({ factores, ...task }) => task)
+  },
+  factores: sprintResult.factores
 };
 
 test("review rejects extra properties and citations outside the ticket", () => {
@@ -60,6 +97,21 @@ test("postmortem only accepts a line in failed-test evidence", () => {
   }, failedTests).linea, 2);
 });
 
+test("sprint AI validators enforce unique assignments and engine-grounded citations", () => {
+  assert.throws(() => validateAssignmentSuggestion({
+    asignaciones: [
+      { tarea_id: "a", desarrollador_id: "x" },
+      { tarea_id: "b", desarrollador_id: "x" }
+    ],
+    justificacion: "Propuesta."
+  }, ["a", "b"], ["x", "y"]), /una sola vez/);
+
+  assert.throws(() => validateSprintRetrospective({
+    explicacion: "Hay un retraso.",
+    factores_citados: ["factor-inventado"]
+  }, ["factor-real"]), /no reportó/);
+});
+
 test("Worker preflight returns the configured CORS origin", async () => {
   const response = await worker.fetch(new Request("https://worker.test/review", {
     method: "OPTIONS",
@@ -69,6 +121,13 @@ test("Worker preflight returns the configured CORS origin", async () => {
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "http://localhost:8000");
   assert.equal(response.headers.get("Access-Control-Allow-Methods"), "POST, OPTIONS");
+
+  const sprintResponse = await worker.fetch(new Request("https://worker.test/assignment", {
+    method: "OPTIONS",
+    headers: { Origin: "http://localhost:8000" }
+  }), { ALLOWED_ORIGINS: "http://localhost:8000" });
+  assert.equal(sprintResponse.status, 204);
+  assert.equal(sprintResponse.headers.get("Access-Control-Allow-Origin"), "http://localhost:8000");
 });
 
 test("Worker validates provider JSON and keeps CORS on its response", async () => {
@@ -189,6 +248,82 @@ test("Worker serves a postmortem only for cited failed-test evidence", async () 
   }
 });
 
+test("Worker serves strict sprint assignments and rejects duplicate developers", async () => {
+  const originalFetch = globalThis.fetch;
+  const suggestion = {
+    asignaciones: [
+      { tarea_id: "checkout-seguro", desarrollador_id: "ana" },
+      { tarea_id: "pagina-campana", desarrollador_id: "carla" },
+      { tarea_id: "reporte-conversion", desarrollador_id: "bruno" }
+    ],
+    justificacion: "La experiencia y carga equilibran los plazos."
+  };
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    choices: [{ message: { content: JSON.stringify(suggestion) } }]
+  }), { status: 200 });
+
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/assignment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(assignmentInput)
+    }), { GROQ_API_KEY: "not-a-real-secret", AI_PROVIDER: "groq" });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), suggestion);
+
+    const invalid = {
+      ...assignmentInput,
+      desarrolladores: assignmentInput.desarrolladores.map((developer, index) =>
+        index === 1 ? { ...developer, id: "ana" } : developer)
+    };
+    const invalidResponse = await worker.fetch(new Request("https://worker.test/assignment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(invalid)
+    }), { GROQ_API_KEY: "not-a-real-secret", AI_PROVIDER: "groq" });
+    assert.equal(invalidResponse.status, 400);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Worker only returns retrospective citations from supplied engine factors", async () => {
+  const originalFetch = globalThis.fetch;
+  const retrospective = {
+    explicacion: "La asignación del checkout quedó por debajo del nivel que exige la tarea.",
+    factores_citados: ["checkout-seguro:nivel"]
+  };
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    choices: [{ message: { content: JSON.stringify(retrospective) } }]
+  }), { status: 200 });
+
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/retrospective", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(retrospectiveInput)
+    }), { GROQ_API_KEY: "not-a-real-secret", AI_PROVIDER: "groq" });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), retrospective);
+
+    const badOutput = {
+      explicacion: "Factores reportados.",
+      factores_citados: ["inventado"]
+    };
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(badOutput) } }]
+    }), { status: 200 });
+    const invalidResponse = await worker.fetch(new Request("https://worker.test/retrospective", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(retrospectiveInput)
+    }), { GROQ_API_KEY: "not-a-real-secret", AI_PROVIDER: "groq" });
+    assert.equal(invalidResponse.status, 502);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("client returns validated ticket copy when Worker URL is not configured", async () => {
   const previousUrl = globalThis.DEVQUEST_WORKER_URL;
   delete globalThis.DEVQUEST_WORKER_URL;
@@ -210,6 +345,55 @@ test("client uses fixed postmortem text if Worker URL is not configured", async 
       mode: "A",
       ticket,
       tests_ocultos_fallidos: [{ linea_evidencia: [2] }],
+    });
+
+    test("client provides validated fixed sprint responses when Worker URL is not configured", async () => {
+      const previousUrl = globalThis.DEVQUEST_WORKER_URL;
+      delete globalThis.DEVQUEST_WORKER_URL;
+      try {
+        const suggestion = await requestAssignmentSuggestion(assignmentInput, { scenario: sprintScenario });
+        assert.equal(suggestion.source, "fallback");
+        assert.deepEqual(suggestion.data, sprintScenario.sugerencia_respaldo);
+
+        const retrospective = await requestSprintRetrospective(retrospectiveInput, { scenario: sprintScenario });
+        assert.equal(retrospective.source, "fallback");
+        assert.equal(retrospective.data.explicacion, sprintScenario.retrospectiva_respaldo);
+        assert.deepEqual(retrospective.data.factores_citados, retrospectiveInput.factores.map(({ id }) => id));
+      } finally {
+        if (previousUrl === undefined) delete globalThis.DEVQUEST_WORKER_URL;
+        else globalThis.DEVQUEST_WORKER_URL = previousUrl;
+      }
+    });
+
+    test("client falls back when sprint Worker output is malformed", async () => {
+      const previousUrl = globalThis.DEVQUEST_WORKER_URL;
+      const originalFetch = globalThis.fetch;
+      globalThis.DEVQUEST_WORKER_URL = "https://worker.test";
+      globalThis.fetch = async (url) => new Response(JSON.stringify(
+        String(url).endsWith("/assignment")
+          ? {
+            asignaciones: assignmentInput.tareas.map((task) => ({
+              tarea_id: task.id,
+              desarrollador_id: "ana"
+            })),
+            justificacion: "Propuesta no válida."
+          }
+          : { explicacion: "Cita un factor inexistente.", factores_citados: ["inventado"] }
+      ), { status: 200 });
+
+      try {
+        const suggestion = await requestAssignmentSuggestion(assignmentInput, { scenario: sprintScenario });
+        assert.equal(suggestion.source, "fallback");
+        assert.deepEqual(suggestion.data, sprintScenario.sugerencia_respaldo);
+
+        const retrospective = await requestSprintRetrospective(retrospectiveInput, { scenario: sprintScenario });
+        assert.equal(retrospective.source, "fallback");
+        assert.equal(retrospective.data.explicacion, sprintScenario.retrospectiva_respaldo);
+      } finally {
+        globalThis.fetch = originalFetch;
+        if (previousUrl === undefined) delete globalThis.DEVQUEST_WORKER_URL;
+        else globalThis.DEVQUEST_WORKER_URL = previousUrl;
+      }
     });
     assert.equal(result.source, "fallback");
     assert.equal(result.data.linea, 2);

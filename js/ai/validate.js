@@ -62,3 +62,60 @@ export function validatePostmortem(value, failedTests) {
   assertText(value.leccion, "La lección", 700);
   return value;
 }
+
+export function validateAssignmentSuggestion(value, taskIds, developerIds) {
+  if (!hasExactKeys(value, ["asignaciones", "justificacion"])) {
+    throw new TypeError("La sugerencia de sprint no cumple el esquema JSON esperado.");
+  }
+  if (
+    !Array.isArray(taskIds) ||
+    !Array.isArray(developerIds) ||
+    taskIds.length < 2 ||
+    taskIds.length !== developerIds.length ||
+    !Array.isArray(value.asignaciones) ||
+    value.asignaciones.length !== taskIds.length
+  ) {
+    throw new TypeError("El escenario de sprint no contiene tareas y personas válidas.");
+  }
+  assertText(value.justificacion, "La justificación", 700);
+  const taskSet = new Set(taskIds);
+  const developerSet = new Set(developerIds);
+  const assignedTasks = new Set();
+  const assignedDevelopers = new Set();
+
+  for (const assignment of value.asignaciones) {
+    if (!hasExactKeys(assignment, ["tarea_id", "desarrollador_id"])) {
+      throw new TypeError("Una asignación no cumple el esquema JSON esperado.");
+    }
+    if (
+      !taskSet.has(assignment.tarea_id) ||
+      !developerSet.has(assignment.desarrollador_id) ||
+      assignedTasks.has(assignment.tarea_id) ||
+      assignedDevelopers.has(assignment.desarrollador_id)
+    ) {
+      throw new TypeError("La sugerencia debe asignar cada tarea y persona una sola vez.");
+    }
+    assignedTasks.add(assignment.tarea_id);
+    assignedDevelopers.add(assignment.desarrollador_id);
+  }
+  return value;
+}
+
+export function validateSprintRetrospective(value, factorIds) {
+  if (!hasExactKeys(value, ["explicacion", "factores_citados"])) {
+    throw new TypeError("La retrospectiva no cumple el esquema JSON esperado.");
+  }
+  assertText(value.explicacion, "La explicación", 700);
+  if (!Array.isArray(factorIds) || !Array.isArray(value.factores_citados) || value.factores_citados.length > 30) {
+    throw new TypeError("La lista de factores citados no es válida.");
+  }
+  const availableFactors = new Set(factorIds);
+  const citedFactors = new Set();
+  for (const id of value.factores_citados) {
+    if (typeof id !== "string" || !availableFactors.has(id) || citedFactors.has(id)) {
+      throw new TypeError("La retrospectiva cita un factor que el motor no reportó.");
+    }
+    citedFactors.add(id);
+  }
+  return value;
+}

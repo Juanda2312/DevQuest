@@ -1,10 +1,10 @@
 # DevQuest v2 — planificación inicial ejecutable
 
-Plan de trabajo para tres personas en Linux, con HTML, CSS, JavaScript ES Modules sin bundler, GitHub Pages y un Cloudflare Worker como proxy de Groq/Gemini. Es un contrato de planificación; existe una interfaz inicial del Modo A, aún con datos fijos y revisor simulado, y el despliegue sigue pendiente. El estado del motor y del contenido se detalla a continuación.
+Plan de trabajo inicial para tres personas en Linux, con HTML, CSS, JavaScript ES Modules sin bundler, GitHub Pages y un Cloudflare Worker como proxy de Groq/Gemini. Este documento conserva decisiones y contratos históricos; para el estado y las instrucciones actuales de uso, consulta el README.
 
-**Estado de implementación:** este documento conserva los contratos y el plan de trabajo. El esquema y el ticket 1, el ejecutor determinista de tests, la puntuación del Modo A y el registro base de perfil están implementados, pero aún no conectados a la UI; los demás tickets siguen pendientes.
+**Estado de implementación:** el Modo A está conectado a tickets, motor determinista, perfil y Worker. También se implementó Liderazgo de Sprint: escenario de prueba, motor de puntuación, asignación óptima por fuerza bruta, perfil, interfaz y rutas de IA con validación y respaldo.
 
-**Producto mínimo:** Modo A completo y determinista. El Modo C se activa en el corte de las 12:15 solo si A está estable; Modo B queda fuera del alcance inicial.
+**Alcance actual:** Modo A y Liderazgo de Sprint (antes llamado Modo B). El Modo C sigue fuera del alcance de esta entrega. Las reglas de corte posteriores de este documento pertenecen al plan inicial, no al alcance actual.
 
 ## 1. Árbol de archivos y contratos de interfaz (APIs internas)
 

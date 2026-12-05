@@ -5,7 +5,8 @@ const EVENT_TYPES = new Set([
   "variant_selected",
   "decision_c",
   "incident",
-  "correction"
+  "correction",
+  "sprint_decision"
 ]);
 
 export function createProfile() {
@@ -29,6 +30,7 @@ export function summarizeProfile(profile) {
   }
 
   const count = (type) => profile.events.filter((event) => event.type === type).length;
+  const sprintEvents = profile.events.filter((event) => event.type === "sprint_decision");
   return {
     lineas_marcadas: count("line_marked"),
     marcas_ia_adoptadas: count("ai_mark_adopted"),
@@ -36,6 +38,11 @@ export function summarizeProfile(profile) {
     variantes_seleccionadas: count("variant_selected"),
     decisiones_c: count("decision_c"),
     incidentes: count("incident"),
-    correcciones: count("correction")
+    correcciones: count("correction"),
+    sprints: sprintEvents.length,
+    asignaciones_sprint: sprintEvents.reduce((sum, event) => sum + (event.asignaciones || 0), 0),
+    sprints_optimos: sprintEvents.filter((event) => event.optimo).length,
+    sugerencias_ia_seguidas: sprintEvents.filter((event) => event.siguio_ia).length,
+    sugerencias_ia_utiles: sprintEvents.filter((event) => event.ia_ayudo).length
   };
 }

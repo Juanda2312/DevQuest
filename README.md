@@ -4,7 +4,7 @@
 
 > **ConstruThon 2026** · Equipo de 3 personas · Simulador para entrenar el criterio de revisión de código.
 
-**Estado:** interfaz de escritorio del Modo A conectada a los tickets, al motor determinista y al Worker de IA. El despliegue público del juego sigue pendiente.
+**Estado:** interfaz de escritorio con el Modo A de revisión de PR y el Modo B de liderazgo de sprint, motores deterministas y rutas de IA implementadas. Hay que volver a desplegar el Worker para activar las rutas nuevas del Modo B; el despliegue público del juego sigue pendiente.
 
 ## Antes de entregar
 
@@ -21,13 +21,15 @@
 
 **Para quién:** estudiantes de programación, bootcamps, universidades y equipos que incorporan desarrolladores junior.
 
-**Qué cambia:** la persona practica cómo revisar código ajeno, decidir si aprobarlo y comprobar el resultado con evidencia. El perfil de sesión busca mostrar precisión, falsas alarmas y cuándo seguir una sugerencia de IA ayudó o perjudicó. La decisión final sigue siendo de quien juega.
+**Qué cambia:** la persona practica revisar código ajeno y liderar un sprint, comprobar resultados con evidencia y comparar sus decisiones con una referencia determinista. El perfil de sesión muestra precisión, falsas alarmas, resultados de sprint y cuándo una sugerencia de IA ayudó o perjudicó. La decisión final sigue siendo de quien juega.
 
 ## 2. Cómo probar la solución — criterio B
 
-La interfaz de escritorio carga los tickets, ejecuta sus tests visibles y ocultos y muestra una segunda opinión del Worker. Si se aprueba un PR con tests ocultos fallidos, solicita también el post-mortem. Ante fallo de red o respuesta inválida, muestra el texto fijo del ticket. Los tests del ticket, el motor, la puntuación y el perfil se comprueban con `npm test`. No hay enlace público del juego.
+La interfaz ofrece dos flujos. El Modo A carga tickets, ejecuta tests visibles y ocultos, muestra una segunda opinión del Worker y solicita post-mortem si hay tests ocultos fallidos. El Modo B asigna tres tareas a tres perfiles, simula el sprint día por día, calcula puntuación y la compara con las seis permutaciones posibles; permite pedir una sugerencia y una retrospectiva de IA. El motor y el cliente validan asignaciones únicas y que los factores citados pertenezcan a la evidencia calculada. Si el Worker falla, el Modo B usa una sugerencia y una retrospectiva fijas del escenario. Los tests de tickets, motores, perfil, clientes y Worker se comprueban con `npm test`. No hay enlace público del juego.
 
 El proxy de IA está desplegado en Cloudflare Worker: `https://devquest-ai-proxy.devquest-synnous025.workers.dev`.
+
+Las rutas nuevas `/assignment` y `/retrospective` están en el código local del Worker. Para activarlas en esa URL, ejecutar el comando de despliegue indicado abajo; los secretos ya cargados en Cloudflare se conservan y no hace falta volver a introducirlos.
 
 **Ejecución local prevista:** servir los archivos estáticos desde la raíz del repositorio con:
 
@@ -35,7 +37,7 @@ El proxy de IA está desplegado en Cloudflare Worker: `https://devquest-ai-proxy
 python3 -m http.server 8000
 ```
 
-Después, abrir `http://localhost:8000`. El caso principal previsto es elegir el Modo A, revisar un PR, marcar hasta tres líneas, decidir si aprobar o pedir cambios y consultar la resolución determinista. El Modo C solo se publicará si queda estable; el Modo B no forma parte del alcance inicial.
+Después, abrir `http://localhost:8000`, crear una sesión y elegir Correo para el Modo A o Liderazgo de Sprint en el escritorio para el Modo B. El Modo A permite revisar un PR, marcar hasta tres líneas, decidir si aprobar o pedir cambios y consultar la resolución. En el Modo B se puede asignar manualmente, consultar o ignorar una sugerencia, simular los cinco días y abrir la evidencia de cada resultado. El botón Reiniciar permanece visible durante la sesión. El Modo C sigue fuera del alcance de esta entrega.
 
 Para desarrollar localmente desde la raíz del repositorio:
 
@@ -53,12 +55,12 @@ La planificación de archivos, contratos, horarios y verificación está en [doc
 
 ## 3. Uso de IA — criterio C
 
-La integración ofrece `/review` y `/postmortem` mediante el Worker, con Groq como proveedor primario y Gemini como respaldo según los secretos configurados. La UI envía solo tests visibles a `/review`; para `/postmortem` envía solo tests ocultos fallidos confirmados por el motor. El cliente valida el esquema y que las líneas citadas existan. Ante fallo de red o respuesta inválida, usa el texto fijo del ticket y devuelve `source:"fallback"` para indicarlo. La IA aporta una segunda opinión, pero no decide el resultado ni sustituye la decisión de la persona.
+La integración ofrece `/review` y `/postmortem` para el Modo A, y `/assignment` y `/retrospective` para el Modo B, mediante el Worker con Groq como proveedor primario y Gemini como respaldo según los secretos configurados. La UI envía solo tests visibles a `/review`; para `/postmortem` envía solo tests ocultos fallidos confirmados por el motor. Las rutas de sprint reciben únicamente perfiles y resultados del escenario de prueba. El cliente valida los esquemas, que cada tarea/persona aparezca una sola vez y que los factores citados existan en la salida determinista. Ante fallo de red o respuesta inválida, usa texto fijo del ticket o escenario y devuelve `source:"fallback"` para indicarlo. La IA aporta una segunda opinión, pero no decide la puntuación ni sustituye la decisión de la persona. Tras desplegar el Worker actualizado se activan ambas rutas B; hasta entonces el cliente conserva el modo con respaldo local.
 
 | Herramienta o modelo | Para qué se prevé usar | Dónde corre |
 |---|---|---|
-| Groq (`llama-3.3-70b-versatile`) y Gemini (`gemini-2.5-flash`) | Revisor de PR por línea y post-mortem, con salida JSON estricta | API del proveedor llamada desde un Cloudflare Worker; claves `GROQ_API_KEY` y `GEMINI_API_KEY` configuradas solo como secretos |
-| Motor determinista de DevQuest | Ejecutar tests, puntuar marcas y registrar eventos de perfil | JavaScript en módulos ES; usa implementaciones estáticas y nunca ejecuta el código mostrado en el ticket |
+| Groq (`llama-3.3-70b-versatile`) y Gemini (`gemini-2.5-flash`) | Revisión de PR, post-mortem, sugerencia de asignación y retrospectiva, con salida JSON estricta | API del proveedor llamada desde un Cloudflare Worker; claves `GROQ_API_KEY` y `GEMINI_API_KEY` configuradas solo como secretos |
+| Motor determinista de DevQuest | Ejecutar tests, puntuar marcas, simular duración/riesgo/carga del sprint y registrar eventos de perfil | JavaScript en módulos ES; usa implementaciones y escenarios estáticos y nunca ejecuta código de tickets |
 
 El jugador conserva la decisión final; la puntuación y el incidente siguen determinados por el motor, no por el modelo de IA.
 
@@ -67,6 +69,7 @@ El jugador conserva la decisión final; la puntuación y el incidente siguen det
 - **Costo previsto para la demo:** objetivo de $0 usando planes gratuitos de hosting y del proveedor de IA, sujeto a sus cuotas y condiciones vigentes; no se garantiza costo cero si se exceden.
 - **Límites:** cantidad de solicitudes y tokens, disponibilidad del proveedor y cobertura limitada de tickets. Hay timeout, reintento acotado y proveedor secundario; si ambos fallan, se conserva el flujo con texto de respaldo.
 - **Privacidad y seguridad:** no se solicitan datos personales; las claves no se incluyen en el repositorio ni en el navegador. Los tickets usan datos de prueba y fragmentos de código preparados por el equipo. El Worker es público: CORS restringe orígenes de navegador, pero no autentica clientes ni evita solicitudes directas; añadir límites de uso antes de difundirlo ampliamente.
+- **Alcance del simulador:** el sprint usa tres perfiles ficticios, tres tareas y fórmulas deterministas explícitas. El resultado orienta una conversación de equipo; no reemplaza estimaciones ni decisiones profesionales reales.
 - **Siguiente paso para un piloto:** ampliar tickets y escenarios, medir el uso/costo real y evaluar cuentas de usuario solo si hacen falta.
 - **Usuarios potenciales:** universidades, bootcamps y equipos que acompañan a desarrolladores junior.
 
@@ -76,11 +79,11 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 
 | Componente | Origen y licencia | Estado |
 |---|---|---|
-| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | UI de escritorio y motor conectados |
+| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | UI de escritorio, revisión A, liderazgo de sprint B y motores conectados |
 | Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
 | Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
-| Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker desplegado; juego pendiente |
-| Groq y Gemini | APIs de modelos; revisar términos y límites del plan elegido | Integradas mediante secretos del Worker |
+| Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker para A y B; juego pendiente |
+| Groq y Gemini | APIs de modelos; revisar términos y límites del plan elegido | Rutas de revisión, post-mortem, sugerencia y retrospectiva; claves solo en secretos del Worker |
 | Imagen de encabezado ConstruThon | Recurso alojado en `AECODE-ConstruThon/correo-assets`; licencia/permiso por verificar | Pendiente |
 | Código de DevQuest | MIT; ver [LICENSE](./LICENSE) | Elegida; completar titular de copyright |
 
