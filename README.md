@@ -33,11 +33,11 @@ La interfaz de escritorio ofrece un panel del turno con métricas de CazaBugs, D
 
 La carrera comienza en **Dev Junior · TiendaDev**: confianza de 65 alcanza Semi-senior y 80 alcanza Tech Lead. La confianza inicia en 50, suma 8 por una decisión correcta y resta 12 por una incorrecta, limitada a 0–100; los ascensos se conservan durante el turno, pero los tres modos siguen disponibles en cualquier orden. El reloj parte de la fecha y hora locales actuales y avanza un minuto simulado por segundo real; los deadlines son presión visual, no bloquean la sesión. Al terminar los cuatro PR llega un correo fijo del manager con una recomendación calculada desde los casos límite que se dejaron pasar.
 
-Ante fallo de red o respuesta inválida, se muestra el texto fijo del ticket o del escenario. La IA no decide el resultado: el motor determinista ejecuta las implementaciones locales y conserva la evidencia. Los tests de tickets, motor, puntuación, perfil, Worker y respaldos se comprueban con `npm test`. La demo pública está disponible en [juanda2312.github.io/ct-082-synnous](https://juanda2312.github.io/ct-082-synnous/).
+Ante fallo de red, clave ausente o respuesta inválida, se muestra el texto fijo del ticket o del escenario. La IA no decide el resultado: el motor determinista ejecuta las implementaciones locales y conserva la evidencia. Los tests de tickets, motor, puntuación, perfil, Worker y respaldos se comprueban con `npm test`. La demo pública está disponible en [juanda2312.github.io/ct-082-synnous](https://juanda2312.github.io/ct-082-synnous/).
 
 El proxy de IA está desplegado en Cloudflare Worker: `https://devquest-ai-proxy.devquest-synnous025.workers.dev`.
 
-Las rutas nuevas `/assignment` y `/retrospective` están en el código local del Worker. Para activarlas en esa URL, ejecutar el comando de despliegue indicado abajo; los secretos ya cargados en Cloudflare se conservan y no hace falta volver a introducirlos.
+Las rutas nuevas `/assignment` y `/retrospective` están en el código local del Worker. El Worker ahora usa OpenRouter; para activarlo, configura `OPENROUTER_API_KEY` como secreto de Cloudflare y despliega la versión actualizada con los comandos indicados abajo.
 
 **Ejecución local prevista:** servir los archivos estáticos desde la raíz del repositorio con:
 
@@ -47,15 +47,23 @@ python3 -m http.server 8000
 
 Después, abrir `http://localhost:8000`, ingresar un nombre y elegir **CazaBugs**, **Deploy** o **Liderazgo de Sprint** desde el escritorio. El perfil aparece primero y el correo inicial no se abre automáticamente; se puede abrir desde su acceso cuando se quiera. También se puede cambiar de modo desde las pantallas de briefing y resultado; el perfil compartido conserva las decisiones de la sesión. Deploy reutiliza tickets existentes y muestra el incidente a los 10 segundos, con opción para saltar la espera; Sprint permite probar asignaciones y abrir la evidencia. El botón Reiniciar permanece visible durante la sesión.
 
-Para desarrollar localmente desde la raíz del repositorio:
+Para desarrollar localmente desde la raíz del repositorio, copia `worker/.dev.vars.example` a `worker/.dev.vars` y completa allí `OPENROUTER_API_KEY`:
 
 ```bash
 cp worker/.dev.vars.example worker/.dev.vars
-# Completar worker/.dev.vars solo localmente; nunca subirlo al repositorio.
+# Completar OPENROUTER_API_KEY en worker/.dev.vars solo localmente; nunca subirlo.
 npx wrangler@latest dev --config worker/wrangler.toml
 ```
 
-Para desplegar o actualizar el Worker, iniciar sesión con `npx wrangler@latest login` y ejecutar `npx wrangler@latest deploy --config worker/wrangler.toml`. Los secretos se configuran una sola vez con `npx wrangler@latest secret put GEMINI_API_KEY --config worker/wrangler.toml` (y `GROQ_API_KEY` si se usa); si ya están en Cloudflare, no hace falta volver a cargarlos. Wrangler pide el valor interactivamente. No guardar claves en el repo ni en el navegador.
+Para desplegar o actualizar el Worker, inicia sesión y configura la clave como secreto de Cloudflare. Wrangler la pide interactivamente:
+
+```bash
+npx wrangler@latest login
+npx wrangler@latest secret put OPENROUTER_API_KEY --config worker/wrangler.toml
+npx wrangler@latest deploy --config worker/wrangler.toml
+```
+
+No pegues la clave en el chat ni la guardes en el repositorio o el navegador.
 
 `worker/wrangler.toml` permite `http://localhost:8000`, `http://127.0.0.1:8000` y el origen esperado de GitHub Pages, `https://juanda2312.github.io`. Confirmar o ajustar ese origen si Pages usa un dominio personalizado. La URL pública se configura en `index.html` mediante `globalThis.DEVQUEST_WORKER_URL`.
 
@@ -63,11 +71,11 @@ La planificación de archivos, contratos, horarios y verificación está en [doc
 
 ## 3. Uso de IA — criterio C
 
-La integración ofrece `/review` y `/postmortem` para CazaBugs y Deploy, y `/assignment` y `/retrospective` para Liderazgo de Sprint. Los tres modos se pueden alternar durante la sesión y comparten el perfil local; cambiar de misión no reinicia ni mezcla sus motores. Groq es el proveedor primario y Gemini el respaldo según los secretos configurados. La UI envía solo tests visibles a `/review` y solo tests ocultos fallidos confirmados por el motor a `/postmortem`; los clientes validan los esquemas y que las líneas citadas existan en el código de la variante revisada. En Deploy, el motor conserva el ID real de cada implementación: el barajado de las etiquetas A/B/C solo cambia cómo se presentan al jugador. Las rutas de Sprint reciben perfiles y resultados ficticios del escenario, validan asignaciones únicas y solo admiten factores calculados por el motor. Ante fallo de red o respuesta inválida, se usa texto fijo con `source:"fallback"`. La IA aporta una segunda opinión, pero no decide puntuaciones, merges ni resultados de producción. Hay que desplegar el Worker actualizado para activar las rutas de Sprint; hasta entonces funciona el respaldo local.
+La integración ofrece `/review` y `/postmortem` para CazaBugs y Deploy, y `/assignment` y `/retrospective` para Liderazgo de Sprint. Los tres modos se pueden alternar durante la sesión y comparten el perfil local; cambiar de misión no reinicia ni mezcla sus motores. El Worker consulta OpenRouter con `meta-llama/llama-3.3-70b-instruct`, reintenta una vez si la respuesta falla y valida localmente cada respuesta antes de devolverla. La UI envía solo tests visibles a `/review` y solo tests ocultos fallidos confirmados por el motor a `/postmortem`; los clientes validan los esquemas y que las líneas citadas existan en el código de la variante revisada. En Deploy, el motor conserva el ID real de cada implementación: el barajado de las etiquetas A/B/C solo cambia cómo se presentan al jugador. Las rutas de Sprint reciben perfiles y resultados ficticios del escenario, validan asignaciones únicas y solo admiten factores calculados por el motor. Ante clave ausente, fallo de red o respuesta inválida, se usa texto fijo con `source:"fallback"`. La IA aporta una segunda opinión, pero no decide puntuaciones, merges ni resultados de producción. Para activar las rutas IA hay que configurar `OPENROUTER_API_KEY` como secreto y desplegar el Worker actualizado.
 
 | Herramienta o modelo | Para qué se prevé usar | Dónde corre |
 |---|---|---|
-| Groq (`llama-3.3-70b-versatile`) y Gemini (`gemini-2.5-flash`) | Revisión de PR, post-mortem, sugerencia de asignación y retrospectiva, con salida JSON estricta | API del proveedor llamada desde un Cloudflare Worker; claves `GROQ_API_KEY` y `GEMINI_API_KEY` configuradas solo como secretos |
+| OpenRouter (`meta-llama/llama-3.3-70b-instruct`) | Revisión de PR, post-mortem, sugerencia de asignación y retrospectiva, con salida JSON validada | API compatible con OpenAI llamada desde Cloudflare Worker; `OPENROUTER_API_KEY` solo como secreto |
 | Motor determinista de DevQuest | Ejecutar tests, puntuar marcas, simular duración/riesgo/carga del sprint y registrar eventos de perfil | JavaScript en módulos ES; usa implementaciones y escenarios estáticos y nunca ejecuta código de tickets |
 
 El jugador conserva la decisión final; la puntuación, el resultado de producción y el incidente siguen determinados por el motor, no por el modelo de IA. El panel del turno y su vista de métricas presentan el progreso de los tres modos sin cambiar las decisiones ni los resultados de los motores.
@@ -76,8 +84,8 @@ La progresión de rol y la confianza del equipo también son deterministas: se d
 
 ## 4. Viabilidad — criterio D
 
-- **Costo previsto para la demo:** objetivo de $0 usando planes gratuitos de hosting y del proveedor de IA, sujeto a sus cuotas y condiciones vigentes; no se garantiza costo cero si se exceden.
-- **Límites:** cantidad de solicitudes y tokens, disponibilidad del proveedor y cobertura limitada de tickets. Hay timeout, reintento acotado y proveedor secundario; si ambos fallan, se conserva el flujo con texto de respaldo.
+- **Costo previsto para la demo:** Pages y Workers tienen sus propios planes y límites; OpenRouter puede cobrar según modelo, tokens y saldo disponible. Revisar precios y cuotas vigentes antes de usarlo; no se garantiza costo cero.
+- **Límites:** cantidad de solicitudes y tokens, disponibilidad del proveedor y cobertura limitada de tickets. Hay timeout y un reintento acotado; si OpenRouter falla, se conserva el flujo con texto de respaldo.
 - **Simulación:** Deploy aleatoriza las etiquetas A/B/C en cada ticket y sesión, mantiene el código de las tres opciones disponible para comparar y muestra un incidente después de 10 segundos (o antes si se salta la espera); ajustar `deployIncidentMs` en `js/ui/app.js` para cambiar el plazo.
 - **Recorrido entre modos:** las misiones se pueden iniciar o alternar sin orden obligatorio; el perfil conserva el progreso mientras no se reinicie la sesión.
 - **Interfaz:** el modo de pantalla completa es el predeterminado; se puede cambiar en cualquier momento a ventanas flotantes desde la barra inferior. En pantallas pequeñas, las misiones ocupan el espacio disponible para mantener legibles los controles.
@@ -98,7 +106,7 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 | Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
 | Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
 | Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker para A y B; el workflow de GitHub Actions publica el juego desde `main` |
-| Groq y Gemini | APIs de modelos; revisar términos y límites del plan elegido | Rutas de revisión, post-mortem, sugerencia y retrospectiva; claves solo en secretos del Worker |
+| OpenRouter y Meta Llama 3.3 70B Instruct | API de modelos; revisar términos, precios y límites vigentes | Rutas de revisión, post-mortem, sugerencia y retrospectiva; clave solo en secreto del Worker |
 | Imagen de encabezado ConstruThon | Recurso alojado en `AECODE-ConstruThon/correo-assets`; licencia/permiso por verificar | Pendiente |
 | Código de DevQuest | MIT; ver [LICENSE](./LICENSE) | Elegida; completar titular de copyright |
 

@@ -130,16 +130,20 @@ test("Worker preflight returns the configured CORS origin", async () => {
   assert.equal(sprintResponse.headers.get("Access-Control-Allow-Origin"), "http://localhost:8000");
 });
 
-test("Worker validates provider JSON and keeps CORS on its response", async () => {
+test("Worker uses OpenRouter and validates provider JSON while keeping CORS", async () => {
   const originalFetch = globalThis.fetch;
+  const calls = [];
   const result = {
     comentarios: [{ linea: 2, categoria: "borde", severidad: "media", texto: "Comprueba los límites." }],
     veredicto: "cambios",
     resumen: "Faltan pruebas para los límites.",
   };
-  globalThis.fetch = async () => new Response(JSON.stringify({
-    choices: [{ message: { content: JSON.stringify(result) } }],
-  }), { status: 200 });
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(result) } }],
+    }), { status: 200 });
+  };
 
   try {
     const response = await worker.fetch(new Request("https://worker.test/review", {
@@ -151,27 +155,33 @@ test("Worker validates provider JSON and keeps CORS on its response", async () =
       body: JSON.stringify(reviewInput),
     }), {
       ALLOWED_ORIGINS: "http://localhost:8000",
-      GROQ_API_KEY: "not-a-real-secret",
-      AI_PROVIDER: "groq",
+      OPENROUTER_API_KEY: "test-openrouter-key",
+      OPENROUTER_MODEL: "meta-llama/llama-3.3-70b-instruct",
     });
 
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("Access-Control-Allow-Origin"), "http://localhost:8000");
     assert.deepEqual(await response.json(), result);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(calls[0].options.headers.Authorization, "Bearer test-openrouter-key");
+    const requestBody = JSON.parse(calls[0].options.body);
+    assert.equal(requestBody.model, "meta-llama/llama-3.3-70b-instruct");
+    assert.deepEqual(requestBody.response_format, { type: "json_object" });
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test("Worker retries the primary provider once before using the secondary", async () => {
+test("Worker retries OpenRouter once after a failed response", async () => {
   const originalFetch = globalThis.fetch;
   const result = { comentarios: [], veredicto: "aprobar", resumen: "No se detectaron problemas." };
   const calls = [];
   globalThis.fetch = async (url) => {
     calls.push(String(url));
-    if (String(url).includes("groq.com")) return new Response("", { status: 503 });
+    if (calls.length === 1) return new Response("", { status: 503 });
     return new Response(JSON.stringify({
-      candidates: [{ content: { parts: [{ text: JSON.stringify(result) }] } }],
+      choices: [{ message: { content: JSON.stringify(result) } }],
     }), { status: 200 });
   };
 
@@ -180,17 +190,34 @@ test("Worker retries the primary provider once before using the secondary", asyn
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(reviewInput),
-    }), {
-      AI_PROVIDER: "groq",
-      GROQ_API_KEY: "not-a-real-secret",
-      GEMINI_API_KEY: "also-not-a-real-secret",
-    });
+    }), { OPENROUTER_API_KEY: "test-openrouter-key" });
 
     assert.equal(response.status, 200);
-    assert.equal(calls.length, 3);
-    assert.ok(calls[0].includes("groq.com"));
-    assert.ok(calls[1].includes("groq.com"));
-    assert.ok(calls[2].includes("googleapis.com"));
+    assert.equal(calls.length, 2);
+    assert.ok(calls.every((url) => url === "https://openrouter.ai/api/v1/chat/completions"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Worker does not call OpenRouter when its API key is missing", async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => {
+    called = true;
+    return new Response("", { status: 500 });
+  };
+
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(reviewInput),
+    }), {});
+
+    assert.equal(response.status, 502);
+    assert.equal((await response.json()).error.code, "AI_UNAVAILABLE");
+    assert.equal(called, false);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -227,7 +254,7 @@ test("Worker serves a postmortem only for cited failed-test evidence", async () 
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(postmortemInput),
-    }), { GROQ_API_KEY: "not-a-real-secret", AI_PROVIDER: "groq" });
+    }), { OPENROUTER_API_KEY: "test-openrouter-key" });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), result);
 
@@ -241,7 +268,7 @@ test("Worker serves a postmortem only for cited failed-test evidence", async () 
           linea_evidencia: [99],
         }],
       }),
-    }), { GROQ_API_KEY: "not-a-real-secret", AI_PROVIDER: "groq" });
+    }), { OPENROUTER_API_KEY: "test-openrouter-key" });
     assert.equal(invalidResponse.status, 400);
   } finally {
     globalThis.fetch = originalFetch;
@@ -267,7 +294,7 @@ test("Worker serves strict sprint assignments and rejects duplicate developers",
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(assignmentInput)
-    }), { GROQ_API_KEY: "not-a-real-secret", AI_PROVIDER: "groq" });
+    }), { OPENROUTER_API_KEY: "test-openrouter-key" });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), suggestion);
 
@@ -280,7 +307,7 @@ test("Worker serves strict sprint assignments and rejects duplicate developers",
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(invalid)
-    }), { GROQ_API_KEY: "not-a-real-secret", AI_PROVIDER: "groq" });
+    }), { OPENROUTER_API_KEY: "test-openrouter-key" });
     assert.equal(invalidResponse.status, 400);
   } finally {
     globalThis.fetch = originalFetch;
@@ -302,7 +329,7 @@ test("Worker only returns retrospective citations from supplied engine factors",
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(retrospectiveInput)
-    }), { GROQ_API_KEY: "not-a-real-secret", AI_PROVIDER: "groq" });
+    }), { OPENROUTER_API_KEY: "test-openrouter-key" });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), retrospective);
 
@@ -317,7 +344,7 @@ test("Worker only returns retrospective citations from supplied engine factors",
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(retrospectiveInput)
-    }), { GROQ_API_KEY: "not-a-real-secret", AI_PROVIDER: "groq" });
+    }), { OPENROUTER_API_KEY: "test-openrouter-key" });
     assert.equal(invalidResponse.status, 502);
   } finally {
     globalThis.fetch = originalFetch;

@@ -437,26 +437,26 @@ function extractModelJson(text) {
   return JSON.parse(text);
 }
 
-async function requestGroq(prompt, env) {
+async function requestOpenRouter(prompt, env) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${env.GROQ_API_KEY}`,
+        Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
         "Content-Type": "application/json",
       },
       signal: controller.signal,
       body: JSON.stringify({
-        model: env.GROQ_MODEL || "llama-3.3-70b-versatile",
+        model: env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct",
         messages: [{ role: "user", content: prompt }],
         temperature: 0,
         max_tokens: 500,
         response_format: { type: "json_object" },
       }),
     });
-    if (!response.ok) throw new Error("Groq no devolvió una respuesta exitosa.");
+    if (!response.ok) throw new Error("OpenRouter no devolvió una respuesta exitosa.");
     const payload = await response.json();
     return extractModelJson(payload.choices?.[0]?.message?.content);
   } finally {
@@ -464,38 +464,10 @@ async function requestGroq(prompt, env) {
   }
 }
 
-async function requestGemini(prompt, env) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  try {
-    const model = encodeURIComponent(env.GEMINI_MODEL || "gemini-2.5-flash");
-    const key = encodeURIComponent(env.GEMINI_API_KEY);
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 500 },
-        }),
-      },
-    );
-    if (!response.ok) throw new Error("Gemini no devolvió una respuesta exitosa.");
-    const payload = await response.json();
-    return extractModelJson(payload.candidates?.[0]?.content?.parts?.[0]?.text);
-  } finally {
-    clearTimeout(timeoutId);
-  }
-}
-
 async function generateValidated(prompt, body, endpoint, env) {
-  const providers = env.AI_PROVIDER === "gemini" ? ["gemini", "groq"] : ["groq", "gemini"];
-  const available = {
-    groq: typeof env.GROQ_API_KEY === "string" && env.GROQ_API_KEY.length > 0,
-    gemini: typeof env.GEMINI_API_KEY === "string" && env.GEMINI_API_KEY.length > 0,
-  };
+  if (typeof env.OPENROUTER_API_KEY !== "string" || env.OPENROUTER_API_KEY.trim() === "") {
+    throw new RequestError(502, "AI_UNAVAILABLE", "OpenRouter no está configurado.");
+  }
   const validate = (value) => {
     if (endpoint === "review") return validateReview(value, body.codigo.length);
     if (endpoint === "postmortem") return validatePostmortem(value, body.tests_ocultos_fallidos);
@@ -509,21 +481,15 @@ async function generateValidated(prompt, body, endpoint, env) {
     return validateSprintRetrospective(value, body.factores.map(({ id }) => id));
   };
 
-  for (const [providerIndex, provider] of providers.entries()) {
-    if (!available[provider]) continue;
-    const attempts = providerIndex === 0 ? 2 : 1;
-    for (let attempt = 0; attempt < attempts; attempt += 1) {
-      try {
-        const value = provider === "groq"
-          ? await requestGroq(prompt, env)
-          : await requestGemini(prompt, env);
-        return validate(value);
-      } catch {
-        // A provider or its output may fail; continue to the bounded fallback provider.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return validate(await requestOpenRouter(prompt, env));
+    } catch {
+      if (attempt === 1) {
+        throw new RequestError(502, "AI_UNAVAILABLE", "No se pudo obtener una respuesta válida de OpenRouter.");
       }
     }
   }
-  throw new RequestError(502, "AI_UNAVAILABLE", "No se pudo obtener una respuesta válida.");
 }
 
 export default {
