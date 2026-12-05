@@ -43,7 +43,7 @@ Las rutas nuevas `/assignment` y `/retrospective` están en el código local del
 python3 -m http.server 8000
 ```
 
-Después, abrir `http://localhost:8000`, ingresar un nombre y elegir Correo para CazaBugs, o abrir **Deploy** o **Liderazgo de Sprint** desde el escritorio. Deploy reutiliza tickets existentes y demora 60 segundos antes de mostrar un incidente; Sprint permite probar asignaciones y abrir la evidencia. El botón Reiniciar permanece visible durante la sesión.
+Después, abrir `http://localhost:8000`, ingresar un nombre y elegir Correo para CazaBugs, o abrir **Deploy** o **Liderazgo de Sprint** desde el escritorio. Deploy reutiliza tickets existentes y muestra el incidente a los 10 segundos, con opción para saltar la espera; Sprint permite probar asignaciones y abrir la evidencia. El botón Reiniciar permanece visible durante la sesión.
 
 Para desarrollar localmente desde la raíz del repositorio:
 
@@ -74,7 +74,7 @@ El jugador conserva la decisión final; la puntuación, el resultado de producci
 
 - **Costo previsto para la demo:** objetivo de $0 usando planes gratuitos de hosting y del proveedor de IA, sujeto a sus cuotas y condiciones vigentes; no se garantiza costo cero si se exceden.
 - **Límites:** cantidad de solicitudes y tokens, disponibilidad del proveedor y cobertura limitada de tickets. Hay timeout, reintento acotado y proveedor secundario; si ambos fallan, se conserva el flujo con texto de respaldo.
-- **Simulación:** Deploy aleatoriza las etiquetas A/B/C en cada ticket y sesión, mantiene el código de las tres opciones disponible para comparar y usa un reloj acelerado de 60 segundos antes de mostrar un incidente; ajustar `deployIncidentMs` en `js/ui/app.js` para una demo más corta.
+- **Simulación:** Deploy aleatoriza las etiquetas A/B/C en cada ticket y sesión, mantiene el código de las tres opciones disponible para comparar y muestra un incidente después de 10 segundos (o antes si se salta la espera); ajustar `deployIncidentMs` en `js/ui/app.js` para cambiar el plazo.
 - **Privacidad y seguridad:** no se solicitan datos personales; las claves no se incluyen en el repositorio ni en el navegador. Los tickets usan datos de prueba y fragmentos de código preparados por el equipo. El Worker es público: CORS restringe orígenes de navegador, pero no autentica clientes ni evita solicitudes directas; añadir límites de uso antes de difundirlo ampliamente.
 - **Alcance del simulador:** el sprint usa tres perfiles ficticios, tres tareas y fórmulas deterministas explícitas. El resultado orienta una conversación de equipo; no reemplaza estimaciones ni decisiones profesionales reales.
 - **Siguiente paso para un piloto:** ampliar tickets y escenarios, medir el uso/costo real y evaluar cuentas de usuario solo si hacen falta.

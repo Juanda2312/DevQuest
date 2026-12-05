@@ -7,7 +7,7 @@ import { createProfile, recordEvent, summarizeProfile } from '../engine/profile.
 import { calculateSprint, findOptimalAssignment, sprintDay } from '../engine/sprint.js';
 import { requestReview, requestPostmortem, requestAssignmentSuggestion, requestSprintRetrospective } from '../ai/client.js';
 
-const CFG = { incidentMs: 3500, deployIncidentMs: 60000, nextMailMs: 2200 };
+const CFG = { incidentMs: 3500, deployIncidentMs: 10000, nextMailMs: 2200 };
 const TAGS = { borde: 'Borde', seguridad: 'Seguridad', rendimiento: 'Rendimiento', logica: 'Lógica', estilo: 'Estilo' };
 const MAX_MARKS = 3;
 const $ = (s, r = document) => r.querySelector(s);
@@ -16,7 +16,7 @@ const hl = s => esc(s).replace(/\b(function|return|const|let|if|throw|new|for|of
 const fmt = v => v.tipo === 'error' ? 'error ' + v.nombre : v.tipo === 'array' ? JSON.stringify(v.valor) : String(v.valor);
 const call = (t, e) => `${t.funcion}(${e.map(a => JSON.stringify(a)).join(', ')})`;
 
-let TICKETS = [], T, S, D, profile, hist, sprintHist, inbox, queue, deployQueue = [], user = 'Dev', timer, deployTimer, sprintTimer, wins = {}, z = 10, mailSel = 0;
+let TICKETS = [], T, S, D, profile, hist, sprintHist, inbox, queue, deployQueue = [], user = 'Dev', timer, deployTimer, deployTimerResolve, sprintTimer, wins = {}, z = 10, mailSel = 0;
 let SPRINT_SCENARIO = null, B = null;
 
 /* ---------- Ventanas ---------- */
@@ -55,6 +55,13 @@ function drag(el, bar) {
   });
 }
 const toast = m => { const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: m }); document.body.append(t); setTimeout(() => t.remove(), 2800); };
+function finishDeployDelay() {
+  clearTimeout(deployTimer);
+  deployTimer = null;
+  const resolve = deployTimerResolve;
+  deployTimerResolve = null;
+  resolve?.();
+}
 
 /* ---------- Centro del escritorio ---------- */
 function hero() {
@@ -580,7 +587,8 @@ function correctDeploy() {
 }
 function renderDeployProducing() {
   deployWindow(`<div class="verdict good"><h3>Merge en producción</h3><p>Los tests ocultos están ejecutándose. Observa si las métricas se mantienen estables.</p></div>
-    <p class="hint">El resultado se revelará después del periodo de tráfico acelerado.</p>${deployCode()}${deployTests(D.visible)}${deployVariantReference()}`);
+    <p class="hint">El incidente aparecerá en 10 segundos.</p><div class="row"><button class="btn m" data-a="deploySkipDelay">Saltar espera</button></div>
+    ${deployCode()}${deployTests(D.visible)}${deployVariantReference()}`);
 }
 function showDeployIncident() {
   const overlay = document.createElement('div'); overlay.className = 'inc';
@@ -617,7 +625,10 @@ async function mergeDeploy() {
   session.phase = bug ? 'producing' : 'result';
   if (bug) {
     renderDeployProducing();
-    await new Promise(resolve => { deployTimer = setTimeout(resolve, CFG.deployIncidentMs); });
+    await new Promise(resolve => {
+      deployTimerResolve = resolve;
+      deployTimer = setTimeout(finishDeployDelay, CFG.deployIncidentMs);
+    });
     if (D !== session) return;
     await showDeployIncident();
     if (D !== session) return;
@@ -690,6 +701,7 @@ const acts = {
   sprintRestart: restartSprint,
   deployVariants: renderDeployVariants, deployVariant: e => selectDeployVariant(e.dataset.v),
   deployReview: reviewDeploy, deployCorrect: correctDeploy, deployMerge: mergeDeploy,
+  deploySkipDelay: finishDeployDelay,
   deployEvidence: () => $('#deployEv', wins.deploy.el).classList.toggle('open'), deployNext: nextDeployTicket
 };
 const ics = { mail: () => mail(), perfil, deploy: openDeploy, sprint: openSprint };
@@ -708,14 +720,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.cl
 const clock = () => ($('#clk').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }));
 
 function boot() {
-  clearTimeout(timer); clearTimeout(deployTimer); clearTimeout(sprintTimer);
+  clearTimeout(timer); finishDeployDelay(); clearTimeout(sprintTimer);
   Object.values(wins).forEach(o => { o.el.remove(); o.tk.remove(); }); wins = {};
   document.querySelectorAll('.inc').forEach(x => x.remove());
   profile = createProfile(); hist = []; sprintHist = []; inbox = []; queue = makeQueue(); deployQueue = []; D = null; S = null; T = null; B = null; mailSel = 0;
   refresh(); timer = setTimeout(() => deliver(true), 900);
 }
 function showLogin() {
-  clearTimeout(timer); clearTimeout(deployTimer); clearTimeout(sprintTimer); D = null; B = null; $('#nm').value = user === 'Dev' ? '' : user;
+  clearTimeout(timer); finishDeployDelay(); clearTimeout(sprintTimer); D = null; B = null; $('#nm').value = user === 'Dev' ? '' : user;
   $('#login').classList.remove('out'); setTimeout(() => $('#nm').focus(), 50);
 }
 function start() {
