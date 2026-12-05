@@ -1,21 +1,25 @@
-// DevQuest · Persona 1 · Escritorio (ventanas, correo, revisor del Modo A, perfil)
-// Usa el motor de Persona 2 (engine/) y el cliente de IA de Persona 3 (ai/client.js).
+// DevQuest · Escritorio (ventanas, correo, revisor del Modo A, perfil)
+// Usa el motor (engine/) y el cliente de IA (ai/client.js).
 import { runTests } from '../engine/tests.js';
 import { scoreReview } from '../engine/scoring.js';
 import { createProfile, recordEvent, summarizeProfile } from '../engine/profile.js';
 import { requestReview, requestPostmortem } from '../ai/client.js';
 
-const CFG = { incidentMs: 3500 };
+const CFG = { incidentMs: 3500, nextMailMs: 2200 };
 const TAGS = { borde: 'Borde', seguridad: 'Seguridad', rendimiento: 'Rendimiento', logica: 'Lógica', estilo: 'Estilo' };
+const MAX_MARKS = 3;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const hl = s => esc(s).replace(/\b(function|return|const|let|if)\b/g, '<span class="k">$1</span>').replace(/\b(\d+)\b/g, '<span class="n">$1</span>');
-const show = v => v.tipo === 'error' ? v.nombre : v.valor;
-let T, S, profile, hist, wins = {}, z = 10;
+const hl = s => esc(s).replace(/\b(function|return|const|let|if|throw|new|for|of)\b/g, '<span class="k">$1</span>').replace(/\b(\d+)\b/g, '<span class="n">$1</span>');
+const fmt = v => v.tipo === 'error' ? 'error ' + v.nombre : v.tipo === 'array' ? JSON.stringify(v.valor) : String(v.valor);
+const call = (t, e) => `${t.funcion}(${e.map(a => JSON.stringify(a)).join(', ')})`;
+
+let TICKETS = [], T, S, profile, hist, inbox, queue, user = 'Dev', timer, wins = {}, z = 10, mailSel = 0;
 
 /* ---------- Ventanas ---------- */
-function win(id, title, ico, html, w = 560) {
+function win(id, title, ico, html, w = 560, quiet = false) {
   let o = wins[id];
+  if (o && quiet) { o.body.innerHTML = html; return o; }
   if (!o) {
     const el = document.createElement('section'), n = Object.keys(wins).length;
     el.className = 'win'; el.style.cssText = `width:${w}px;left:${90 + n * 30}px;top:${30 + n * 28}px`;
@@ -30,6 +34,7 @@ function win(id, title, ico, html, w = 560) {
     $('.x', el).onclick = () => { el.remove(); tk.remove(); delete wins[id]; };
     drag(el, $('.wt', el));
   }
+  $('.wt b', o.el).innerHTML = title; o.tk.textContent = `${ico} ${title.replace(/&amp;|&lt;/g, '')}`;
   o.body.innerHTML = html; o.el.classList.remove('min'); focus(o); return o;
 }
 function toggle(o) { o.el.classList.toggle('min'); o.tk.classList.toggle('on', !o.el.classList.contains('min')); }
@@ -46,41 +51,95 @@ function drag(el, bar) {
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   });
 }
-const toast = m => { const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: m }); document.body.append(t); setTimeout(() => t.remove(), 2600); };
+const toast = m => { const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: m }); document.body.append(t); setTimeout(() => t.remove(), 2800); };
+
+/* ---------- Centro del escritorio ---------- */
+function hero() {
+  const total = TICKETS.length, done = hist.length, unread = inbox.filter(m => m.status === 'nuevo').length;
+  const pts = hist.reduce((a, h) => a + h.points, 0), inc = hist.filter(h => h.incident).length;
+  const finished = done === total;
+  const msg = finished ? 'Terminaste todos los PR de hoy. Mira tu perfil para ver qué practicar.'
+    : unread ? `Tienes ${unread} correo nuevo con un PR por revisar.`
+    : done ? 'Buen trabajo. Espera: el siguiente PR está por llegar a tu correo.'
+    : 'Espera un momento: tu primer ticket está por llegar al correo.';
+  $('#hero').innerHTML = `<h2>Turno de <span>${esc(user)}</span></h2>
+  <p>${msg}</p>
+  <div class="pips" aria-label="${done} de ${total} PR revisados">${TICKETS.map((_, i) => `<i class="pip ${i < done ? 'd' : i === done && !finished ? 'n' : ''}"></i>`).join('')}</div>
+  <div class="grid"><div class="card"><b>${done}/${total}</b>PR revisados</div><div class="card"><b>${pts}</b>Puntos</div><div class="card"><b>${inc}</b>Incidentes</div></div>
+  <div class="row">${finished ? '<button class="btn m" data-a="perfil">Ver mi perfil</button>' : '<button class="btn m" data-ic="mail">✉ Abrir correo</button>'}</div>`;
+}
 
 /* ---------- Escritorio ---------- */
 function icons() {
-  const list = [['mail', '✉', 'Correo', 1], ['rev', '⌥', 'Revisor de PR', 0], ['perfil', '▥', 'Mi perfil', 0], ['c', '⛓', 'Modo C', 0, 1]];
-  $('#icons').innerHTML = list.map(([id, g, n, badge, off]) => `<button class="ic ${off ? 'off' : ''}" data-ic="${id}"><i>${g}</i><span>${n}${off ? ' (pronto)' : ''}</span>${badge ? '<em class="dot" style="font-style:normal">1</em>' : ''}</button>`).join('');
+  const list = [['mail', '✉', 'Correo', 0], ['perfil', '▥', 'Mi perfil', 0], ['c', '⛓', 'Modo C', 0, 1]];
+  const unread = inbox.filter(m => m.status === 'nuevo').length;
+  $('#icons').innerHTML = list.map(([id, g, n, , off]) => `<button class="ic ${off ? 'off' : ''}" data-ic="${id}"><i>${g}</i><span>${n}${off ? ' (pronto)' : ''}</span>${id === 'mail' && unread ? `<em class="dot" style="font-style:normal">${unread}</em>` : ''}</button>`).join('');
 }
-function mail() {
-  win('mail', 'Correo', '✉', `<div class="mail"><aside><div class="mi"><b>Marta · Producto</b><small>[URGENTE] Revisar PR: ${esc(T.titulo)}</small></div></aside>
-  <article><small class="hint">De: marta@tienda.dev · Para: ti</small><h3>[URGENTE] Revisar PR: ${esc(T.titulo)}</h3>
-  <div class="meta"><span class="pill w">Deadline: ${esc(T.deadline)}</span><span class="pill">Valor: ${esc(T.valor_negocio)}</span></div>
-  <p>${esc(T.enunciado)}</p><p class="hint">Alguien del equipo abrió un PR con el arreglo. Los tests visibles pasan. Revísalo y decide si se aprueba. Ojo: algunos PR vienen limpios.</p>
-  <div class="row"><button class="btn m" data-a="rev">Abrir PR en el revisor</button></div></article></div>`, 640);
-  $('.dot')?.remove();
+const refresh = () => { icons(); hero(); if (wins.mail) mail(true); };
+
+/* ---------- Correo: los PR llegan al azar ---------- */
+const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+function makeQueue() {
+  const q = shuffle(TICKETS);
+  if (new URLSearchParams(location.search).has('demo')) q.sort((a, b) => (a.id === 'descuento' ? -1 : b.id === 'descuento' ? 1 : 0));
+  return q;
+}
+function deliver(first) {
+  const t = queue.shift(); if (!t) return;
+  inbox.push({ t, status: 'nuevo' }); mailSel = inbox.length - 1;
+  toast(`Nuevo correo: [URGENTE] Revisar PR · ${t.titulo}`);
+  refresh(); if (first) mail();
+}
+const chip = s => s === 'aprobado' ? '<span class="chip a">✓ Aprobado</span>' : s === 'cambios' ? '<span class="chip c">✎ Cambios pedidos</span>' : '<span class="chip n">Nuevo</span>';
+function patron() {
+  const n = hist.reduce((a, h) => a + h.omisBorde, 0);
+  return n ? `<span class="pill w">Patrón: llevas ${n} bug${n > 1 ? 's' : ''} de borde sin marcar</span>` : '';
+}
+function mail(keep) {
+  if (keep && !wins.mail) return;
+  const it = inbox[mailSel], t = it?.t;
+  const list = inbox.map((m, i) => `<div class="mi ${i === mailSel ? 'on' : ''}" data-mail="${i}"><b>[URGENTE] ${esc(m.t.titulo)}</b><small>Marta · Producto</small>${chip(m.status)}</div>`).join('') || '<p class="hint">Sin correos todavía…</p>';
+  const body = !t ? '<article><p class="hint">Tu bandeja está vacía. Pronto llegará un PR.</p></article>' : `<article><small class="hint">De: marta@tienda.dev · Para: ${esc(user)}</small><h3>[URGENTE] Revisar PR: ${esc(t.titulo)}</h3>
+  <div class="meta"><span class="pill w">Deadline: ${esc(t.deadline)}</span><span class="pill">Valor: ${esc(t.valor_negocio)}</span>${it.status === 'nuevo' ? patron() : ''}</div>
+  <p>${esc(t.enunciado)}</p>
+  ${it.status === 'nuevo' ? `<p class="hint">Alguien del equipo abrió un PR con el arreglo. Los tests visibles pasan. Revísalo y decide si se aprueba. Ojo: algunos PR vienen limpios.</p><div class="row"><button class="btn m" data-a="open" data-i="${mailSel}">Abrir PR en el revisor</button></div>`
+    : `<p class="hint">${it.status === 'aprobado' ? '✓ Aprobaste este PR.' : '✎ Pediste cambios en este PR.'} Ya está cerrado.</p>${hist.length === TICKETS.length ? '<div class="row"><button class="btn m" data-a="perfil">Ver mi perfil</button></div>' : ''}`}</article>`;
+  win('mail', 'Correo', '✉', `<div class="mail"><aside>${list}</aside>${body}</div>`, 660, !!keep);
 }
 
 /* ---------- Revisor (Modo A) ---------- */
-function startReview() {
-  S = { marks: {}, sel: null, ai: null, done: false };
-  win('rev', 'Revisor de PR · ' + esc(T.titulo), '⌥', `
-  <div class="meta"><span class="pill w">Deadline: ${esc(T.deadline)}</span><span class="pill">Marcas <b id="cnt">0</b>/3</span></div>
-  <p class="hint">Toca la línea que te parezca riesgosa y etiquétala. Máximo 3 marcas.</p>
-  <div class="code">${T.codigo.map((l, i) => `<div class="ln" data-l="${i + 1}" tabindex="0"><span class="no">${i + 1}</span><code>${hl(l)}</code></div>`).join('')}</div>
+const stepBar = ph => { const o = ['caza', 'ia', 'ajuste', 'decision'], n = ['1 · Caza', '2 · Opinión IA', '3 · Ajuste', '4 · Decisión'], i = o.indexOf(ph);
+  return `<div class="steps">${n.map((x, k) => `<span class="${k === i ? 'on' : k < i ? 'ok' : ''}">${k < i ? '✓ ' : ''}${x}</span>`).join('')}</div>`; };
+const visibles = () => { const r = runTests({ ticket: T, variantId: 'A', suite: 'visible' });
+  return [...r.passed, ...r.failed].map(({ id, entrada, esperado, obtenido, paso }) => ({ id, entrada, esperado, obtenido, paso })); };
+
+function startReview(i) {
+  T = inbox[i].t; S = { i, phase: 'caza', marks: {}, m0: {}, sel: null, ai: null, adopted: [] };
+  const vis = visibles(), ok = vis.filter(v => v.paso).length;
+  win('rev', 'Revisor de PR · ' + esc(T.titulo), '⌥', `<div id="steps">${stepBar('caza')}</div>
+  <div class="meta"><span class="pill w">Deadline: ${esc(T.deadline)}</span><span class="pill">Marcas <b id="cnt">0</b>/${MAX_MARKS}</span></div>
+  <p class="hint" id="help">Toca la línea que te parezca riesgosa y etiquétala. Máximo ${MAX_MARKS} marcas. Si el PR te parece limpio, no marques nada.</p>
+  <div class="code">${T.codigo.map((l, k) => `<div class="ln" data-l="${k + 1}" tabindex="0"><span class="no">${k + 1}</span><code>${hl(l)}</code></div>`).join('')}</div>
+  <div class="card tests"><h4><span>Tests visibles</span><span style="color:${ok === vis.length ? 'var(--ok)' : 'var(--bad)'}">${ok}/${vis.length} pasan</span></h4>
+  ${vis.map(v => `<div class="t" style="color:${v.paso ? '#9be8c4' : '#ffb3c0'}"><span>${esc(call(T, v.entrada))} → ${esc(fmt(v.esperado))}</span><span>${v.paso ? '✓' : '✗'}</span></div>`).join('')}
+  <p class="hint">Que pasen no significa que el código esté bien: hay tests que no ves.</p></div>
   <div class="sheet" id="sheet"></div>
-  <div class="row"><button class="btn m" data-a="ai" id="aibtn">Enviar a revisión de la IA</button></div>
-  <div id="ai"></div><div class="row" id="dec"></div>`, 600);
+  <div class="row" id="aiRow"><button class="btn m" data-a="ai" id="aibtn">Enviar a revisión de la IA</button></div>
+  <div id="ai"></div><div class="row" id="dec"></div>`, 620);
 }
+function setPhase(ph) { S.phase = ph; const w = wins.rev?.el; if (w) $('#steps', w).innerHTML = stepBar(ph); }
+const editable = () => S && (S.phase === 'caza' || S.phase === 'ajuste');
 function paint() {
   const w = wins.rev?.el; if (!w) return;
   $('#cnt', w).textContent = Object.keys(S.marks).length;
+  const aiBy = {}; (S.ai?.comentarios || []).forEach(c => (aiBy[c.linea] ||= c));
   w.querySelectorAll('.ln').forEach(el => {
     const l = el.dataset.l, m = S.marks[l];
-    el.classList.toggle('mk', !!m); el.classList.toggle('sel', S.sel === l); $('.tag', el)?.remove();
-    if (m) $('code', el).insertAdjacentHTML('afterend', `<span class="tag">${TAGS[m]}</span>`);
+    el.classList.toggle('mk', !!m); el.classList.toggle('sel', S.sel === l); el.querySelectorAll('.tag').forEach(x => x.remove());
+    if (m) $('code', el).insertAdjacentHTML('afterend', `<span class="tag">Tú · ${TAGS[m]}</span>`);
+    if (aiBy[l]) el.insertAdjacentHTML('beforeend', `<span class="tag ia">IA · ${TAGS[aiBy[l].categoria]}</span>`);
   });
+  if (S.phase === 'ajuste') renderAdj();
 }
 function sheet(l) {
   S.sel = l; const sh = $('#sheet', wins.rev.el);
@@ -88,85 +147,155 @@ function sheet(l) {
   sh.classList.add('open'); paint();
 }
 function mark(tag) {
-  const l = S.sel;
+  const l = S.sel; if (!l) return;
   if (!tag) delete S.marks[l];
-  else if (!S.marks[l] && Object.keys(S.marks).length >= 3) return toast('Máximo 3 marcas');
+  else if (!S.marks[l] && Object.keys(S.marks).length >= MAX_MARKS) return toast(`Máximo ${MAX_MARKS} marcas`);
   else { S.marks[l] = tag; profile = recordEvent(profile, { type: 'line_marked', linea: +l, categoria: tag }); }
   S.sel = null; $('#sheet', wins.rev.el).classList.remove('open'); paint();
 }
-const visibles = () => { const r = runTests({ ticket: T, variantId: 'A', suite: 'visible' });
-  return [...r.passed, ...r.failed].map(({ id, entrada, esperado, obtenido, paso }) => ({ id, entrada, esperado, obtenido, paso })); };
+
 async function review() {
-  const w = wins.rev.el; $('#aibtn', w).disabled = true;
+  const w = wins.rev.el; $('#aibtn', w).disabled = true; setPhase('ia');
+  $('#sheet', w).classList.remove('open'); S.sel = null;
   $('#ai', w).innerHTML = '<div class="card">La IA está revisando el PR…</div>';
   const { data, source } = await requestReview({ mode: 'A', ticket_id: T.id, variant_id: 'A', enunciado: T.enunciado, codigo: T.codigo, tests_visibles: visibles(), ticket: T }, { ticket: T });
-  S.ai = { ...data, source };
-  data.comentarios.forEach(c => $(`.ln[data-l="${c.linea}"]`, w).insertAdjacentHTML('beforeend', `<div class="aic">IA · ${TAGS[c.categoria]} (${c.severidad}): ${esc(c.texto)}</div>`));
-  $('#ai', w).innerHTML = `<div class="card"><b>La IA dice: ${data.veredicto === 'aprobar' ? 'aprobar' : 'pedir cambios'}</b><p>${esc(data.resumen)}</p>${source === 'fallback' ? '<p class="note">IA no disponible, usando texto de respaldo</p>' : ''}</div>`;
-  $('#dec', w).innerHTML = '<button class="btn ok" data-a="approve">✓ Aprobar</button><button class="btn no" data-a="changes">✎ Pedir cambios</button>';
+  if (!wins.rev || S?.i === undefined) return;
+  S.ai = { ...data, source }; S.m0 = { ...S.marks };
+  $('#aiRow', w).remove(); setPhase('ajuste');
+  $('#help', w).textContent = 'Compara tu revisión con la de la IA. Puedes ajustar tus marcas una sola vez y luego confirmas.';
+  paint(); $('.adj', wins.rev.el)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
+function renderAdj() {
+  const w = wins.rev.el, d = S.ai;
+  const mine = Object.entries(S.marks), ai = d.comentarios;
+  $('#ai', w).innerHTML = `<div class="card"><b>La IA dice: ${d.veredicto === 'aprobar' ? 'aprobar' : 'pedir cambios'}</b><p>${esc(d.resumen)}</p>${d.source === 'fallback' ? '<p class="note">IA no disponible, usando texto de respaldo</p>' : ''}</div>
+  <div class="adj"><div class="card"><h4>Tus marcas</h4>${mine.length ? mine.map(([l, c]) => `<div class="it"><span>Línea ${l} · ${TAGS[c]}</span><button class="opt del" data-a="drop" data-l="${l}">Quitar</button></div>`).join('') : '<p class="empty">No marcaste nada. Toca una línea del código para marcarla.</p>'}</div>
+  <div class="card"><h4>Marcas de la IA</h4>${ai.length ? ai.map(c => { const has = S.marks[c.linea] === c.categoria; return `<div class="it"><span>Línea ${c.linea} · ${TAGS[c.categoria]} (${c.severidad})</span>${has ? '<span class="chip a">en tus marcas</span>' : `<button class="opt" data-a="adopt" data-l="${c.linea}" data-c="${c.categoria}">Adoptar</button>`}<small>${esc(c.texto)}</small></div>`; }).join('') : '<p class="empty">La IA no marcó ninguna línea.</p>'}</div></div>
+  <div class="row"><button class="btn m" data-a="lock">Confirmar marcas y decidir</button></div>`;
+}
+function adopt(l, c) {
+  if (!editable() || S.phase !== 'ajuste') return;
+  if (!S.marks[l] && Object.keys(S.marks).length >= MAX_MARKS) return toast(`Máximo ${MAX_MARKS} marcas: quita una primero`);
+  S.marks[l] = c; paint();
+}
+function lock() {
+  const w = wins.rev.el, truth = T.lineas_bug.map(b => b.linea);
+  S.adopted = S.ai.comentarios.filter(c => S.marks[c.linea] === c.categoria && S.m0[c.linea] !== c.categoria)
+    .map(c => ({ linea: c.linea, categoria: c.categoria, helped: truth.includes(c.linea) }));
+  S.adopted.forEach(a => { profile = recordEvent(profile, { type: 'ai_mark_adopted', ...a }); });
+  setPhase('decision'); S.sel = null; $('#sheet', w).classList.remove('open');
+  $('#help', w).textContent = 'Marcas confirmadas. Ahora decide: ¿se aprueba este PR?';
+  $('#ai', w).querySelector('.adj')?.remove(); $('#ai', w).querySelector('.row')?.remove();
+  $('#dec', w).innerHTML = '<button class="btn ok" data-a="approve">✓ Aprobar</button><button class="btn no" data-a="changes">✎ Pedir cambios</button>';
+  paint();
+}
+
 async function decide(approve) {
   const hidden = runTests({ ticket: T, variantId: 'A', suite: 'hidden' }), bug = hidden.failed.length > 0;
-  profile = recordEvent(profile, { type: 'decision_a', aprobo: approve });
+  profile = recordEvent(profile, { type: 'decision_a', ticket_id: T.id, aprobo: approve });
   if (approve && bug) {
-    profile = recordEvent(profile, { type: 'incident' });
+    profile = recordEvent(profile, { type: 'incident', ticket_id: T.id });
     const o = document.createElement('div'); o.className = 'inc';
-    o.innerHTML = `<div><h2>¡Incidente en producción!</h2><p>El PR que aprobaste está rompiendo los precios.</p><div class="grid"><div class="card">Errores/min<b id="m1">0</b></div><div class="card">Usuarios<b id="m2">0</b></div><div class="card">Pérdida<b id="m3">$0</b></div></div></div>`;
+    o.innerHTML = `<div><h2>¡Incidente en producción!</h2><p>El PR que aprobaste rompió <b>${esc(T.titulo)}</b>. Impacto: ${esc(T.valor_negocio)}.</p><div class="grid"><div class="card">Errores/min<b id="m1">0</b></div><div class="card">Usuarios<b id="m2">0</b></div><div class="card">Pérdida<b id="m3">$0</b></div></div></div>`;
     document.body.append(o);
     [['m1', 842, ''], ['m2', 3150, ''], ['m3', 12400, '$']].forEach(([id, to, p]) => count($('#' + id), to, CFG.incidentMs, p));
     await new Promise(r => setTimeout(r, CFG.incidentMs + 600)); o.remove();
   }
-  result(approve, bug, hidden);
+  await result(approve, bug, hidden);
 }
 function count(el, to, ms, pre) { const t0 = performance.now(); (function f(t) { const p = Math.min((t - t0) / ms, 1); el.textContent = pre + Math.round(to * p * p).toLocaleString('es'); if (p < 1) requestAnimationFrame(f); })(t0); }
 
 async function result(approve, bug, hidden) {
   const marks = Object.entries(S.marks).map(([l, c]) => ({ linea: +l, categoria: c }));
   const sc = scoreReview({ truth: T.lineas_bug, marks });
-  const aiMarks = S.ai.comentarios.slice(0, 3).map(c => ({ linea: c.linea, categoria: c.categoria }));
-  const hit = sc.exact.length + sc.wrongLabel.length > 0, aiHit = S.ai.veredicto === 'cambios' || aiMarks.some(m => T.lineas_bug.some(b => b.linea === m.linea));
-  hist.push({ points: sc.points, exact: sc.exact.length, falsas: sc.falseAlarm.length, omis: sc.omissions.length, incident: approve && bug, hit, aiHit });
-  const quien = hit && aiHit ? 'Ambos lo vieron' : hit ? 'Solo tú lo viste' : aiHit ? 'Solo la IA lo vio' : 'Ni tú ni la IA lo vieron';
+  const aiApprove = S.ai.veredicto === 'aprobar';
+  const correct = approve ? !bug : bug, aiCorrect = aiApprove === !bug, followed = aiApprove === approve;
+  const found = sc.exact.length + sc.wrongLabel.length;
+  const falsas = sc.falseAlarm.length + (!bug && !approve ? 1 : 0);
+  hist.push({ id: T.id, titulo: T.titulo, points: sc.points, falsas, bug, approve, correct, aiCorrect, followed, found, total: T.lineas_bug.length,
+    omisBorde: sc.omissions.filter(x => x.categoria === 'borde').length, adopted: S.adopted.length, adoptedHelped: S.adopted.filter(a => a.helped).length, incident: approve && bug });
+  inbox[S.i].status = approve ? 'aprobado' : 'cambios';
+  const quien = correct && aiCorrect ? 'Acertaron los dos: tú y la IA' : correct ? 'Acertaste tú, la IA no' : aiCorrect ? 'Acertó la IA, tú no' : 'Fallaron los dos: tú y la IA';
   const caught = !approve && bug;
-  const o = wins.rev;
-  o.body.innerHTML = `<div class="verdict ${caught ? 'good' : 'bad'}"><h3>${caught ? 'Bug atrapado a tiempo' : approve && bug ? 'El bug llegó a producción' : 'Revisión cerrada'}</h3><p>${caught ? 'Pediste cambios antes del merge.' : 'Los tests visibles pasaban, pero fallaban casos borde.'}</p></div>
-  <div class="grid"><div class="card"><b>${sc.points}</b>Puntos</div><div class="card"><b>${sc.falseAlarm.length}</b>Falsas alarmas</div><div class="card"><b>${aiHit ? '✓' : '✗'}</b>La IA ${S.ai.veredicto === 'aprobar' ? 'aprobó' : 'pidió cambios'}</div></div>
-  <div class="card"><b>${quien}</b><div id="pm" class="hint">El revisor está redactando el post-mortem…</div><button class="btn" data-a="ev">Ver evidencia</button>
-  <div class="ev" id="ev">${hidden.passed.map(t => `<div class="p"><span>${t.id}</span><span>✓</span></div>`).join('')}${hidden.failed.map(t => `<div class="f"><span>${JSON.stringify(t.entrada)}</span><span>esperado ${show(t.esperado)}, obtuvo ${show(t.obtenido)} ✗</span></div>`).join('')}</div></div>
-  <div class="row"><button class="btn m" data-a="perfil">Ver mi perfil</button><button class="btn" data-a="rev">Reintentar PR</button></div>`;
+  const [title, text] = caught ? ['Bug atrapado a tiempo', 'Pediste cambios antes del merge.']
+    : approve && bug ? ['El bug llegó a producción', 'Los tests visibles pasaban, pero fallaban casos que no veías.']
+    : approve ? ['PR limpio aprobado', 'Correcto: este PR no tenía bugs.'] : ['Falsa alarma', 'Bloqueaste trabajo bueno: el PR estaba limpio.'];
+  const o = wins.rev || win('rev', 'Revisor de PR · ' + esc(T.titulo), '⌥', '', 620);
+  o.body.innerHTML = `<div class="verdict ${correct ? 'good' : 'bad'}"><h3>${title}</h3><p>${text}</p></div>
+  <div class="grid"><div class="card"><b>${sc.points}</b>Puntos</div><div class="card"><b>${falsas}</b>Falsas alarmas</div><div class="card"><b>${aiCorrect ? '✓' : '✗'}</b>La IA ${aiApprove ? 'aprobó' : 'pidió cambios'}</div></div>
+  ${S.adopted.length ? `<div class="card"><b>Adoptaste ${S.adopted.length} marca${S.adopted.length > 1 ? 's' : ''} de la IA</b><p class="hint">${S.adopted.filter(a => a.helped).length ? 'Te ayudó: apuntaba a la línea real del bug.' : 'No te ayudó: esa línea no tenía el problema.'}</p></div>` : ''}
+  <div class="card"><b>${quien}</b><div id="pm" class="hint">${hidden.failed.length ? 'El revisor está redactando el post-mortem…' : 'Todos los tests ocultos pasan: el PR estaba limpio.'}</div><button class="btn" data-a="ev">Ver evidencia</button>
+  <div class="ev" id="ev">${hidden.passed.map(t => `<div class="p"><span>${esc(call(T, t.entrada))}</span><span>✓</span></div>`).join('')}${hidden.failed.map(t => `<div class="f"><span>${esc(call(T, t.entrada))}</span><span>esperado ${esc(fmt(t.esperado))}, obtuvo ${esc(fmt(t.obtenido))} ✗</span></div>`).join('')}</div></div>
+  <div class="row"><button class="btn m" data-ic="mail">✉ Ir al correo</button><button class="btn" data-a="perfil">Ver mi perfil</button></div>`;
+  refresh();
+  scheduleNext();
   if (hidden.failed.length) {
     const pm = await requestPostmortem({ mode: 'A', ticket_id: T.id, variant_id: 'A', enunciado: T.enunciado, codigo: T.codigo,
       tests_ocultos_fallidos: hidden.failed.map(({ id, entrada, esperado, obtenido, linea_evidencia }) => ({ id, entrada, esperado, obtenido, linea_evidencia })),
-      contexto: { marcas_jugador: marks, marcas_ia: aiMarks }, ticket: T }, { ticket: T });
+      contexto: { marcas_jugador: marks, marcas_ia: S.ai.comentarios.slice(0, 3).map(c => ({ linea: c.linea, categoria: c.categoria })) }, ticket: T }, { ticket: T });
     const el = $('#pm', o.body); if (el) el.innerHTML = `<p>${esc(pm.data.explicacion)}</p><p><b>Lección:</b> ${esc(pm.data.leccion)}</p><p class="note">Línea ${pm.data.linea}${pm.source === 'fallback' ? ' · texto de respaldo' : ''}</p>`;
-  } else $('#pm', o.body).textContent = 'Todos los tests ocultos pasan.';
+  }
   toast('Perfil actualizado');
+}
+function scheduleNext() {
+  clearTimeout(timer);
+  if (queue.length) timer = setTimeout(() => deliver(false), CFG.nextMailMs);
+  else timer = setTimeout(() => toast('¡Terminaste los PR de hoy! Mira tu perfil'), CFG.nextMailMs);
 }
 
 /* ---------- Perfil ---------- */
 function perfil() {
-  const n = hist.length, sum = (k) => hist.reduce((a, h) => a + h[k], 0), p = summarizeProfile(profile);
-  const prec = n ? Math.round(100 * hist.filter(h => h.hit).length / n) : 0, cal = n ? Math.round(100 * hist.filter(h => h.hit === h.aiHit).length / n) : 0;
-  const rec = !n ? 'Completa tu primera revisión para ver tu perfil.' : sum('omis') ? 'Practica los casos borde: valores negativos, mayores al rango y vacíos.' : sum('falsas') ? 'Tienes falsas alarmas: apóyate en los tests antes de marcar.' : 'Buen criterio. Prueba el siguiente ticket.';
+  const n = hist.length, sum = k => hist.reduce((a, h) => a + h[k], 0), p = summarizeProfile(profile);
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+  const prec = pct(hist.filter(h => h.correct).length, n), bugsTot = sum('total'), cov = pct(sum('found'), bugsTot);
+  const fol = hist.filter(h => h.followed), folOk = fol.filter(h => h.correct).length;
+  const bordes = sum('omisBorde');
+  const rec = !n ? 'Completa tu primera revisión para ver tu perfil.'
+    : bordes ? `Llevas ${bordes} bug${bordes > 1 ? 's' : ''} de borde sin marcar. Practica casos límite: vacío, negativo y fuera de rango.`
+    : hist.some(h => h.falsas) ? 'Tienes falsas alarmas: apóyate en los tests y en la evidencia antes de marcar o bloquear.'
+    : fol.length && folOk < fol.length ? 'Seguiste a la IA y te falló. Contrasta su veredicto con tu propio análisis.' : 'Buen criterio. Sigue con el siguiente ticket.';
   win('perfil', 'Mi perfil', '▥', `<div class="grid"><div class="card"><b>${n}</b>Revisiones</div><div class="card"><b>${sum('points')}</b>Puntos</div><div class="card"><b>${sum('falsas')}</b>Falsas alarmas</div><div class="card"><b>${p.incidentes}</b>Incidentes</div></div>
-  <div class="card"><div>Precisión <b>${prec}%</b></div><div class="bar2"><i style="width:${prec}%"></i></div><div>Coincidencia con la IA <b>${cal}%</b></div><div class="bar2"><i style="width:${cal}%"></i></div>
-  <div>Marcas hechas <b>${p.lineas_marcadas}</b> · Decisiones <b>${p.decisiones_a}</b></div></div><div class="card"><b>Qué practicar</b><p class="hint">${rec}</p></div>`, 460);
+  <div class="card"><div>Precisión de decisiones <b>${prec}%</b></div><div class="bar2"><i style="width:${prec}%"></i></div>
+  <div>Cobertura de bugs <b>${bugsTot ? cov + '%' : '—'}</b></div><div class="bar2"><i style="width:${cov}%"></i></div>
+  <div>Seguiste a la IA <b>${fol.length}/${n}</b> veces · te sirvió <b>${folOk}</b></div>
+  <div>Marcas hechas <b>${p.lineas_marcadas}</b> · Adoptadas de la IA <b>${p.marcas_ia_adoptadas}</b></div></div>
+  ${n ? `<div class="card"><b>PR revisados</b>${hist.map(h => `<div class="it" style="display:flex;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(h.titulo)}</span><span>${h.incident ? '💥 incidente' : h.correct ? '✓ bien decidido' : '✗ falsa alarma'}</span></div>`).join('')}</div>` : ''}
+  <div class="card"><b>Qué practicar</b><p class="hint">${rec}</p></div>`, 480);
 }
 
 /* ---------- Arranque ---------- */
-const acts = { rev: startReview, ai: review, approve: () => decide(true), changes: () => decide(false), perfil, ev: () => $('#ev').classList.toggle('open') };
-const ics = { mail, rev: startReview, perfil, c: () => toast('El Modo C llega pronto') };
+const acts = {
+  open: e => startReview(+e.dataset.i), ai: review, approve: () => decide(true), changes: () => decide(false), perfil, lock,
+  adopt: e => adopt(e.dataset.l, e.dataset.c), drop: e => { delete S.marks[e.dataset.l]; paint(); },
+  ev: () => $('#ev').classList.toggle('open')
+};
+const ics = { mail: () => mail(), perfil, c: () => toast('El Modo C llega pronto') };
 document.addEventListener('click', e => {
-  const a = e.target.closest('[data-a]'); if (a) return acts[a.dataset.a]();
+  const a = e.target.closest('[data-a]'); if (a) return acts[a.dataset.a](a);
   const i = e.target.closest('[data-ic]'); if (i) return ics[i.dataset.ic]();
+  const m = e.target.closest('[data-mail]'); if (m) { mailSel = +m.dataset.mail; return mail(); }
   const t = e.target.closest('[data-tag]'); if (t) return mark(t.dataset.tag);
-  const l = e.target.closest('.ln'); if (l && !S?.ai && wins.rev?.el.contains(l)) sheet(l.dataset.l);
+  const l = e.target.closest('.ln'); if (l && editable() && wins.rev?.el.contains(l)) sheet(l.dataset.l);
 });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList?.contains('ln') && editable()) sheet(e.target.dataset.l); });
 const clock = () => ($('#clk').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }));
+
 function boot() {
-  Object.values(wins).forEach(o => { o.el.remove(); o.tk.remove(); }); wins = {}; profile = createProfile(); hist = []; S = null;
-  icons(); setTimeout(() => { toast('Nuevo correo: [URGENTE] Revisar PR'); mail(); }, 900);
+  clearTimeout(timer);
+  Object.values(wins).forEach(o => { o.el.remove(); o.tk.remove(); }); wins = {};
+  document.querySelectorAll('.inc').forEach(x => x.remove());
+  profile = createProfile(); hist = []; inbox = []; queue = makeQueue(); S = null; T = null; mailSel = 0;
+  refresh(); timer = setTimeout(() => deliver(true), 900);
 }
-$('#reset').onclick = boot; $('#start').onclick = () => toast('DevQuest · Modo A listo');
+function showLogin() {
+  clearTimeout(timer); $('#nm').value = user === 'Dev' ? '' : user;
+  $('#login').classList.remove('out'); setTimeout(() => $('#nm').focus(), 50);
+}
+function start() {
+  user = $('#nm').value.trim() || 'Dev'; $('#login').classList.add('out'); boot();
+}
+$('#go').onclick = start; $('#nm').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
+$('#reset').onclick = showLogin; $('#start').onclick = () => { if (!$('#login').classList.contains('out')) return; mail(); };
 clock(); setInterval(clock, 30000);
-fetch('data/tickets.json').then(r => r.json()).then(d => { T = d.tickets[0]; boot(); }).catch(() => toast('No se pudo cargar data/tickets.json'));
+fetch('data/tickets.json').then(r => r.json()).then(d => { TICKETS = d.tickets; profile = createProfile(); hist = []; inbox = []; queue = []; hero(); })
+  .catch(() => toast('No se pudo cargar data/tickets.json'));
