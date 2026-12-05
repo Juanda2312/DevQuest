@@ -1,11 +1,11 @@
-// DevQuest · Escritorio (ventanas, correo, revisor del Modo A, perfil)
+// DevQuest · Escritorio (ventanas, correo, CazaBugs, Deploy y perfil)
 // Usa el motor (engine/) y el cliente de IA (ai/client.js).
 import { runTests } from '../engine/tests.js';
 import { scoreReview } from '../engine/scoring.js';
 import { createProfile, recordEvent, summarizeProfile } from '../engine/profile.js';
 import { requestReview, requestPostmortem } from '../ai/client.js';
 
-const CFG = { incidentMs: 3500, nextMailMs: 2200 };
+const CFG = { incidentMs: 3500, deployIncidentMs: 60000, nextMailMs: 2200 };
 const TAGS = { borde: 'Borde', seguridad: 'Seguridad', rendimiento: 'Rendimiento', logica: 'Lógica', estilo: 'Estilo' };
 const MAX_MARKS = 3;
 const $ = (s, r = document) => r.querySelector(s);
@@ -14,7 +14,7 @@ const hl = s => esc(s).replace(/\b(function|return|const|let|if|throw|new|for|of
 const fmt = v => v.tipo === 'error' ? 'error ' + v.nombre : v.tipo === 'array' ? JSON.stringify(v.valor) : String(v.valor);
 const call = (t, e) => `${t.funcion}(${e.map(a => JSON.stringify(a)).join(', ')})`;
 
-let TICKETS = [], T, S, profile, hist, inbox, queue, user = 'Dev', timer, wins = {}, z = 10, mailSel = 0;
+let TICKETS = [], T, S, D, profile, hist, inbox, queue, deployQueue = [], user = 'Dev', timer, deployTimer, wins = {}, z = 10, mailSel = 0;
 
 /* ---------- Ventanas ---------- */
 function win(id, title, ico, html, w = 560, quiet = false) {
@@ -71,9 +71,9 @@ function hero() {
 
 /* ---------- Escritorio ---------- */
 function icons() {
-  const list = [['mail', '✉', 'Correo', 0], ['perfil', '▥', 'Mi perfil', 0], ['c', '⛓', 'Modo C', 0, 1]];
+  const list = [['mail', '✉', 'Correo'], ['perfil', '▥', 'Mi perfil'], ['deploy', '↥', 'Deploy']];
   const unread = inbox.filter(m => m.status === 'nuevo').length;
-  $('#icons').innerHTML = list.map(([id, g, n, , off]) => `<button class="ic ${off ? 'off' : ''}" data-ic="${id}"><i>${g}</i><span>${n}${off ? ' (pronto)' : ''}</span>${id === 'mail' && unread ? `<em class="dot" style="font-style:normal">${unread}</em>` : ''}</button>`).join('');
+  $('#icons').innerHTML = list.map(([id, g, n]) => `<button class="ic" data-ic="${id}"><i>${g}</i><span>${n}</span>${id === 'mail' && unread ? `<em class="dot" style="font-style:normal">${unread}</em>` : ''}</button>`).join('');
 }
 const refresh = () => { icons(); hero(); if (wins.mail) mail(true); };
 
@@ -107,7 +107,7 @@ function mail(keep) {
   win('mail', 'Correo', '✉', `<div class="mail"><aside>${list}</aside>${body}</div>`, 660, !!keep);
 }
 
-/* ---------- Revisor (Modo A) ---------- */
+/* ---------- CazaBugs ---------- */
 const stepBar = ph => { const o = ['caza', 'ia', 'ajuste', 'decision'], n = ['1 · Caza', '2 · Opinión IA', '3 · Ajuste', '4 · Decisión'], i = o.indexOf(ph);
   return `<div class="steps">${n.map((x, k) => `<span class="${k === i ? 'on' : k < i ? 'ok' : ''}">${k < i ? '✓ ' : ''}${x}</span>`).join('')}</div>`; };
 const visibles = () => { const r = runTests({ ticket: T, variantId: 'A', suite: 'visible' });
@@ -254,6 +254,177 @@ function scheduleNext() {
   else timer = setTimeout(() => toast('¡Terminaste los PR de hoy! Mira tu perfil'), CFG.nextMailMs);
 }
 
+/* ---------- Deploy ---------- */
+function deployWindow(html) {
+  const title = D?.ticket ? `Deploy · ${esc(D.ticket.titulo)}` : 'Deploy';
+  return win('deploy', title, '↥', html, 700);
+}
+function openDeploy() {
+  if (!TICKETS.length) return toast('Los tickets todavía están cargando');
+  if (!D) {
+    deployQueue = makeQueue();
+    D = { index: 0, ticket: deployQueue[0], phase: 'briefing', corrections: 0, chosen: [], variant: null };
+  }
+  renderDeploy();
+}
+function renderDeploy() {
+  if (!D) return;
+  if (D.phase === 'briefing') return renderDeployBriefing();
+  if (D.phase === 'variants') return renderDeployVariants();
+  if (D.phase === 'selected') return renderDeploySelected();
+  if (D.phase === 'reviewing') return renderDeployReviewing();
+  if (D.phase === 'decision') return renderDeployDecision();
+  if (D.phase === 'producing') return renderDeployProducing();
+  if (D.phase === 'result') return renderDeployResult();
+  if (D.phase === 'done') return renderDeployDone();
+}
+function renderDeployBriefing() {
+  const t = D.ticket;
+  deployWindow(`<p class="eyebrow">TICKET ${D.index + 1} DE ${deployQueue.length}</p>
+    <h3>${esc(t.titulo)}</h3><div class="meta"><span class="pill w">Deadline: ${esc(t.deadline)}</span><span class="pill">Valor: ${esc(t.valor_negocio)}</span></div>
+    <p>${esc(t.enunciado)}</p><p class="hint">Elige una implementación preparada, revisa la opinión de IA y decide si haces merge o corriges. Los tests ocultos determinan qué ocurre en producción.</p>
+    <div class="row"><button class="btn m" data-a="deployVariants">Ver variantes</button></div>`);
+}
+function renderDeployVariants() {
+  D.phase = 'variants';
+  const t = D.ticket;
+  const options = t.variantes.map(v => `<button class="variant-choice card" data-a="deployVariant" data-v="${v.id}" ${D.chosen.includes(v.id) ? 'disabled' : ''}>
+    <b>Variante ${v.id} · ${esc(v.etiqueta)}</b><small>${v.resultado_esperado === 'correcta' ? 'Pasa los tests ocultos' : v.resultado_esperado === 'parcial' ? 'Tiene una corrección incompleta' : 'Puede fallar en producción'}</small>
+    ${D.chosen.includes(v.id) ? '<span class="chip n">Ya la elegiste</span>' : ''}</button>`).join('');
+  deployWindow(`<p class="hint">Vuelta ${D.corrections + 1} · ${D.corrections}/2 correcciones usadas. Puedes elegir otra variante después de corregir.</p>
+    <div class="variant-list">${options}</div>`);
+}
+function selectDeployVariant(id) {
+  const variant = D.ticket.variantes.find(v => v.id === id);
+  if (!variant) throw new RangeError(`No existe la variante ${id} en el ticket ${D.ticket.id}.`);
+  D.variant = variant; D.chosen.push(id); D.phase = 'selected';
+  profile = recordEvent(profile, { type: 'variant_selected', ticket_id: D.ticket.id, variant_id: id });
+  renderDeploySelected();
+}
+function deployVisibleTests() {
+  const result = runTests({ ticket: D.ticket, variantId: D.variant.id, suite: 'visible' });
+  return [...result.passed, ...result.failed];
+}
+function deployCode() {
+  return `<div class="code">${D.variant.codigo.map((line, i) => `<div class="ln"><span class="no">${i + 1}</span><code>${hl(line)}</code></div>`).join('')}</div>`;
+}
+function deployTests(tests) {
+  const passed = tests.filter(test => test.paso).length;
+  return `<div class="card tests"><h4><span>Tests visibles</span><span style="color:${passed === tests.length ? 'var(--ok)' : 'var(--bad)'}">${passed}/${tests.length} pasan</span></h4>
+    ${tests.map(test => `<div class="t" style="color:${test.paso ? '#9be8c4' : '#ffb3c0'}"><span>${esc(call(D.ticket, test.entrada))} → ${esc(fmt(test.paso ? test.esperado : test.obtenido))}</span><span>${test.paso ? '✓' : '✗'}</span></div>`).join('')}
+    <p class="hint">Los tests visibles no revelan todos los casos de producción.</p></div>`;
+}
+function renderDeploySelected() {
+  const tests = deployVisibleTests();
+  deployWindow(`<p class="hint">Variante ${D.variant.id} · ${esc(D.variant.etiqueta)}</p>${deployCode()}${deployTests(tests)}
+    <div class="row"><button class="btn m" data-a="deployReview">Enviar PR a revisión</button></div>`);
+}
+async function reviewDeploy() {
+  const session = D, ticket = D.ticket, variant = D.variant;
+  session.phase = 'reviewing'; renderDeployReviewing();
+  const visibleTests = deployVisibleTests().map(({ id, entrada, esperado, obtenido, paso }) => ({ id, entrada, esperado, obtenido, paso }));
+  const { data, source } = await requestReview({
+    mode: 'C', ticket_id: ticket.id, variant_id: variant.id, enunciado: ticket.enunciado,
+    codigo: variant.codigo, tests_visibles: visibleTests, ticket
+  }, { ticket });
+  if (D !== session) return;
+  session.ai = { ...data, source }; session.phase = 'decision'; renderDeployDecision();
+}
+function renderDeployReviewing() {
+  deployWindow(`<p class="hint">La IA está revisando la variante ${D.variant.id}…</p>${deployCode()}${deployTests(deployVisibleTests())}`);
+}
+function renderDeployDecision() {
+  const ai = D.ai, comments = ai.comentarios.length
+    ? ai.comentarios.map(comment => `<div class="it"><b>Línea ${comment.linea} · ${TAGS[comment.categoria]} (${comment.severidad})</b><small>${esc(comment.texto)}</small></div>`).join('')
+    : '<p class="empty">La IA no señaló riesgos en esta variante.</p>';
+  const canCorrect = D.corrections < 2;
+  deployWindow(`<p class="hint">Variante ${D.variant.id} · opinión de la IA</p>
+    <div class="card"><b>La IA recomienda ${ai.veredicto === 'aprobar' ? 'hacer merge' : 'corregir'}</b><p>${esc(ai.resumen)}</p>${ai.source === 'fallback' ? '<p class="note">IA no disponible, usando texto de respaldo</p>' : ''}${comments}</div>
+    ${deployCode()}${deployTests(deployVisibleTests())}
+    <div class="row"><button class="btn ok" data-a="deployMerge">Hacer merge</button>${canCorrect ? '<button class="btn no" data-a="deployCorrect">Corregir y elegir otra variante</button>' : '<p class="hint">Ya usaste las dos correcciones disponibles; ahora decide si haces merge.</p>'}</div>`);
+}
+function correctDeploy() {
+  if (D.corrections >= 2) return toast('Ya usaste las dos correcciones disponibles');
+  const bug = runTests({ ticket: D.ticket, variantId: D.variant.id, suite: 'hidden' }).failed.length > 0;
+  const aiCorrect = (D.ai.veredicto === 'cambios') === bug;
+  profile = recordEvent(profile, { type: 'decision_c', ticket_id: D.ticket.id, variant_id: D.variant.id, decision: 'corregir', siguio_ia: D.ai.veredicto === 'cambios' });
+  profile = recordEvent(profile, { type: 'correction', ticket_id: D.ticket.id, variant_id: D.variant.id, evito_incidente: bug, ia_correcta: aiCorrect });
+  D.corrections += 1; D.variant = null; D.ai = null; D.phase = 'variants';
+  renderDeployVariants();
+}
+function renderDeployProducing() {
+  deployWindow(`<div class="verdict good"><h3>Merge en producción</h3><p>Los tests ocultos están ejecutándose. Observa si las métricas se mantienen estables.</p></div>
+    <p class="hint">El resultado se revelará después del periodo de tráfico acelerado.</p>${deployCode()}${deployTests(D.visible)}`);
+}
+function showDeployIncident() {
+  const overlay = document.createElement('div'); overlay.className = 'inc';
+  overlay.innerHTML = `<div><h2>¡Incidente en producción!</h2><p>El deploy de <b>${esc(D.ticket.titulo)}</b> falló tests ocultos.</p><div class="grid"><div class="card">Errores/min<b data-metric="errors">0</b></div><div class="card">Usuarios<b data-metric="users">0</b></div><div class="card">Pérdida<b data-metric="loss">$0</b></div></div></div>`;
+  document.body.append(overlay);
+  [['errors', 842, ''], ['users', 3150, ''], ['loss', 12400, '$']].forEach(([key, target, prefix]) => count(overlay.querySelector(`[data-metric="${key}"]`), target, CFG.incidentMs, prefix));
+  return new Promise(resolve => setTimeout(() => { overlay.remove(); resolve(); }, CFG.incidentMs + 600));
+}
+function renderDeployResult() {
+  const t = D.ticket, result = D.result, failed = result.hidden.failed;
+  const headline = failed.length ? 'El bug llegó a producción' : 'Deploy exitoso';
+  const description = failed.length ? 'Los tests visibles pasaron, pero un caso oculto falló.' : 'La variante superó todos los tests ocultos.';
+  const evidence = [...result.hidden.passed, ...failed].map(test => `<div class="${test.paso ? 'p' : 'f'}"><span>${esc(call(t, test.entrada))}</span><span>${test.paso ? '✓' : `esperado ${esc(fmt(test.esperado))}, obtuvo ${esc(fmt(test.obtenido))} ✗`}</span></div>`).join('');
+  const postmortem = result.postmortem
+    ? `<p>${esc(result.postmortem.explicacion)}</p><p><b>Lección:</b> ${esc(result.postmortem.leccion)}</p>${failed.length ? `<p class="note">Línea ${result.postmortem.linea}${result.source === 'fallback' ? ' · texto de respaldo' : ''}</p>` : ''}`
+    : '<p class="hint" id="deployPm">Preparando el post-mortem…</p>';
+  const nextLabel = D.index + 1 < deployQueue.length ? 'Siguiente ticket' : 'Terminar Deploy';
+  deployWindow(`<div class="verdict ${failed.length ? 'bad' : 'good'}"><h3>${headline}</h3><p>${description}</p></div>
+    <div class="card"><b>${result.followed ? 'Seguiste la recomendación de la IA' : 'Decidiste por tu propio criterio'}</b>
+      <button class="btn" data-a="deployEvidence">Ver evidencia de tests ocultos</button><div class="ev" id="deployEv">${evidence}</div></div>
+    <div class="card"><b>Post-mortem</b><div id="deployPm">${postmortem}</div></div>
+    <div class="row"><button class="btn m" data-a="deployNext" ${result.postmortem ? '' : 'disabled'}>${nextLabel}</button></div>`);
+}
+async function mergeDeploy() {
+  const session = D;
+  const hidden = runTests({ ticket: D.ticket, variantId: D.variant.id, suite: 'hidden' });
+  const followed = D.ai.veredicto === 'aprobar';
+  const bug = hidden.failed.length > 0;
+  const aiCorrect = (D.ai.veredicto === 'cambios') === bug;
+  profile = recordEvent(profile, { type: 'decision_c', ticket_id: D.ticket.id, variant_id: D.variant.id, decision: 'merge', siguio_ia: followed, decision_correcta: !bug, ia_correcta: aiCorrect });
+  if (hidden.failed.length) profile = recordEvent(profile, { type: 'incident', ticket_id: D.ticket.id });
+  session.visible = deployVisibleTests();
+  session.result = { hidden, followed, postmortem: null, source: null };
+  session.phase = bug ? 'producing' : 'result';
+  if (bug) {
+    renderDeployProducing();
+    await new Promise(resolve => { deployTimer = setTimeout(resolve, CFG.deployIncidentMs); });
+    if (D !== session) return;
+    await showDeployIncident();
+    if (D !== session) return;
+    const { data, source } = await requestPostmortem({
+      mode: 'C', ticket_id: session.ticket.id, variant_id: session.variant.id,
+      enunciado: session.ticket.enunciado, codigo: session.variant.codigo,
+      tests_ocultos_fallidos: hidden.failed.map(({ id, entrada, esperado, obtenido, linea_evidencia }) => ({ id, entrada, esperado, obtenido, linea_evidencia })),
+      contexto: { decision: 'merge', vueltas: session.corrections, perfil: { correcciones: session.corrections, siguio_ia: followed } },
+      ticket: session.ticket
+    }, { ticket: session.ticket });
+    if (D !== session) return;
+    session.result.postmortem = data; session.result.source = source;
+  } else {
+    session.result.postmortem = {
+      linea: session.ticket.explicacion_ref.linea,
+      explicacion: 'La variante elegida superó los tests ocultos y se integró sin incidentes.',
+      leccion: 'Compara la evidencia disponible con la recomendación de IA antes de hacer merge.'
+    };
+  }
+  session.phase = 'result'; renderDeployResult();
+}
+function nextDeployTicket() {
+  if (D.index + 1 >= deployQueue.length) {
+    D.phase = 'done'; return renderDeployDone();
+  }
+  D = { index: D.index + 1, ticket: deployQueue[D.index + 1], phase: 'briefing', corrections: 0, chosen: [], variant: null };
+  renderDeployBriefing();
+}
+function renderDeployDone() {
+  deployWindow(`<div class="verdict good"><h3>Terminaste Deploy</h3><p>Completaste todos los tickets. Revisa tu perfil para ver las decisiones y correcciones de esta sesión.</p></div>
+    <div class="row"><button class="btn m" data-a="perfil">Ver mi perfil</button></div>`);
+}
+
 /* ---------- Perfil ---------- */
 function perfil() {
   const n = hist.length, sum = k => hist.reduce((a, h) => a + h[k], 0), p = summarizeProfile(profile);
@@ -265,7 +436,7 @@ function perfil() {
     : bordes ? `Llevas ${bordes} bug${bordes > 1 ? 's' : ''} de borde sin marcar. Practica casos límite: vacío, negativo y fuera de rango.`
     : hist.some(h => h.falsas) ? 'Tienes falsas alarmas: apóyate en los tests y en la evidencia antes de marcar o bloquear.'
     : fol.length && folOk < fol.length ? 'Seguiste a la IA y te falló. Contrasta su veredicto con tu propio análisis.' : 'Buen criterio. Sigue con el siguiente ticket.';
-  win('perfil', 'Mi perfil', '▥', `<div class="grid"><div class="card"><b>${n}</b>Revisiones</div><div class="card"><b>${sum('points')}</b>Puntos</div><div class="card"><b>${sum('falsas')}</b>Falsas alarmas</div><div class="card"><b>${p.incidentes}</b>Incidentes</div></div>
+  win('perfil', 'Mi perfil', '▥', `<div class="grid"><div class="card"><b>${n}</b>Revisiones CazaBugs</div><div class="card"><b>${p.merges_correctos}/${p.merges_deploy}</b>Merges correctos</div><div class="card"><b>${p.seguimientos_ia}</b>Decisiones que siguieron a la IA</div><div class="card"><b>${p.aciertos_ia_deploy}</b>Aciertos IA en Deploy</div><div class="card"><b>${p.correcciones_a_tiempo}/${p.correcciones}</b>Correcciones a tiempo</div><div class="card"><b>${sum('points')}</b>Puntos CazaBugs</div><div class="card"><b>${sum('falsas')}</b>Falsas alarmas</div><div class="card"><b>${p.incidentes}</b>Incidentes</div></div>
   <div class="card"><div>Precisión de decisiones <b>${prec}%</b></div><div class="bar2"><i style="width:${prec}%"></i></div>
   <div>Cobertura de bugs <b>${bugsTot ? cov + '%' : '—'}</b></div><div class="bar2"><i style="width:${cov}%"></i></div>
   <div>Seguiste a la IA <b>${fol.length}/${n}</b> veces · te sirvió <b>${folOk}</b></div>
@@ -278,9 +449,12 @@ function perfil() {
 const acts = {
   open: e => startReview(+e.dataset.i), ai: review, approve: () => decide(true), changes: () => decide(false), perfil, lock,
   adopt: e => adopt(e.dataset.l, e.dataset.c), drop: e => { delete S.marks[e.dataset.l]; paint(); },
-  ev: () => $('#ev').classList.toggle('open')
+  ev: () => $('#ev').classList.toggle('open'),
+  deployVariants: renderDeployVariants, deployVariant: e => selectDeployVariant(e.dataset.v),
+  deployReview: reviewDeploy, deployCorrect: correctDeploy, deployMerge: mergeDeploy,
+  deployEvidence: () => $('#deployEv', wins.deploy.el).classList.toggle('open'), deployNext: nextDeployTicket
 };
-const ics = { mail: () => mail(), perfil, c: () => toast('El Modo C llega pronto') };
+const ics = { mail: () => mail(), perfil, deploy: openDeploy };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]'); if (a) return acts[a.dataset.a](a);
   const i = e.target.closest('[data-ic]'); if (i) return ics[i.dataset.ic]();
@@ -293,9 +467,10 @@ const clock = () => ($('#clk').textContent = new Date().toLocaleTimeString('es',
 
 function boot() {
   clearTimeout(timer);
+  clearTimeout(deployTimer);
   Object.values(wins).forEach(o => { o.el.remove(); o.tk.remove(); }); wins = {};
   document.querySelectorAll('.inc').forEach(x => x.remove());
-  profile = createProfile(); hist = []; inbox = []; queue = makeQueue(); S = null; T = null; mailSel = 0;
+  profile = createProfile(); hist = []; inbox = []; queue = makeQueue(); deployQueue = []; D = null; S = null; T = null; mailSel = 0;
   refresh(); timer = setTimeout(() => deliver(true), 900);
 }
 function showLogin() {
