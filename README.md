@@ -4,7 +4,7 @@
 
 > **ConstruThon 2026** · Equipo de 3 personas · Simulador para entrenar el criterio de revisión de código.
 
-**Estado:** CazaBugs (revisión de PR), Deploy (variantes listas) y Liderazgo de Sprint están conectados a sus motores; las rutas IA de Sprint están implementadas en el Worker local. Hay que volver a desplegarlo para activarlas en Cloudflare; el despliegue público del juego sigue pendiente.
+**Estado:** CazaBugs (revisión de PR), Deploy (variantes listas) y Liderazgo de Sprint están conectados a sus motores; las rutas IA de Sprint están implementadas en el Worker local. Hay que volver a desplegarlo para activarlas en Cloudflare. El sitio se publica en [GitHub Pages](https://juanda2312.github.io/ct-082-synnous/) al completar el workflow de despliegue.
 
 ## Antes de entregar
 
@@ -33,7 +33,7 @@ La interfaz de escritorio ofrece un panel del turno con métricas de CazaBugs, D
 
 La carrera comienza en **Dev Junior · TiendaDev**: confianza de 65 alcanza Semi-senior y 80 alcanza Tech Lead. La confianza inicia en 50, suma 8 por una decisión correcta y resta 12 por una incorrecta, limitada a 0–100; los ascensos se conservan durante el turno, pero los tres modos siguen disponibles en cualquier orden. El reloj parte de la fecha y hora locales actuales y avanza un minuto simulado por segundo real; los deadlines son presión visual, no bloquean la sesión. Al terminar los cuatro PR llega un correo fijo del manager con una recomendación calculada desde los casos límite que se dejaron pasar.
 
-Ante fallo de red o respuesta inválida, se muestra el texto fijo del ticket o del escenario. La IA no decide el resultado: el motor determinista ejecuta las implementaciones locales y conserva la evidencia. Los tests de tickets, motor, puntuación, perfil, Worker y respaldos se comprueban con `npm test`. No hay enlace público del juego.
+Ante fallo de red o respuesta inválida, se muestra el texto fijo del ticket o del escenario. La IA no decide el resultado: el motor determinista ejecuta las implementaciones locales y conserva la evidencia. Los tests de tickets, motor, puntuación, perfil, Worker y respaldos se comprueban con `npm test`. La demo pública estará disponible en [juanda2312.github.io/ct-082-synnous](https://juanda2312.github.io/ct-082-synnous/) después de la primera ejecución del workflow.
 
 El proxy de IA está desplegado en Cloudflare Worker: `https://devquest-ai-proxy.devquest-synnous025.workers.dev`.
 
@@ -97,7 +97,7 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 | HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | CazaBugs con PR/diff, chat fijo, correo de cierre, confianza y progresión de roles; Deploy, Liderazgo de Sprint, panel de turno, perfil primero en accesos, correo no autoabierto, vistas a pantalla completa o ventanas flotantes, navegación libre y perfil compartido |
 | Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
 | Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
-| Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker para A y B; juego pendiente |
+| Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker para A y B; el workflow de GitHub Actions publica el juego desde `main` |
 | Groq y Gemini | APIs de modelos; revisar términos y límites del plan elegido | Rutas de revisión, post-mortem, sugerencia y retrospectiva; claves solo en secretos del Worker |
 | Imagen de encabezado ConstruThon | Recurso alojado en `AECODE-ConstruThon/correo-assets`; licencia/permiso por verificar | Pendiente |
 | Código de DevQuest | MIT; ver [LICENSE](./LICENSE) | Elegida; completar titular de copyright |
