@@ -10,13 +10,29 @@
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-<header class="top">
-  <b class="logo">Dev<span>Quest</span></b>
-  <div class="hud" id="hud"></div>
-  <button id="reset" class="ghost">↺ Reiniciar</button>
-</header>
-<main id="app"></main>
+<div class="login" id="login">
+  <div class="lg">
+    <div class="mark">◆</div>
+    <h1>Dev<span>Quest</span></h1>
+    <p class="lead">Quienes empiezan a programar, y quienes usan IA, aprueban código sin criterio. DevQuest entrena esa decisión y muestra su consecuencia.</p>
+    <ol class="how">
+      <li><i>1</i><div><b>Lee el correo</b><span>Llega un ticket con deadline y valor de negocio.</span></div></li>
+      <li><i>2</i><div><b>Revisa el PR</b><span>Marca hasta 3 líneas riesgosas, pide la opinión de la IA y ajusta.</span></div></li>
+      <li><i>3</i><div><b>Decide y mira qué pasa</b><span>Aprueba o pide cambios. Si dejas pasar un bug, explota en producción.</span></div></li>
+    </ol>
+    <label class="nm">Tu nombre<input id="nm" maxlength="20" placeholder="Dev" autocomplete="off"></label>
+    <button class="btn m go" id="go">Iniciar turno →</button>
+    <small>La IA es falible a propósito. La decisión siempre es tuya.</small>
+  </div>
+</div>
+<div class="desk" id="desk">
+  <section class="hero" id="hero" aria-live="polite"></section>
+  <nav class="icons" id="icons"></nav>
+</div>
+<footer class="bar"><button class="start" id="start">◆ DevQuest</button><div class="tasks" id="tasks"></div><button class="rst" id="reset">↺ Reiniciar</button><time id="clk"></time></footer>
+<script>
+  globalThis.DEVQUEST_WORKER_URL = "https://devquest-ai-proxy.devquest-synnous025.workers.dev";
+</script>
 <script type="module" src="js/ui/app.js"></script>
 </body>
 </html>

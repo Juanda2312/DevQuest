@@ -15,7 +15,10 @@
       ],
       "es_limpio": false,
       "lineas_bug": [
-        { "linea": 2, "categoria": "borde" }
+        {
+          "linea": 2,
+          "categoria": "borde"
+        }
       ],
       "variantes": [
         {
@@ -53,47 +56,103 @@
       "tests_visibles": [
         {
           "id": "visible-porcentaje-10",
-          "entrada": [100, 10],
-          "esperado": { "tipo": "numero", "valor": 90 },
-          "linea_evidencia": [2]
+          "entrada": [
+            100,
+            10
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 90
+          },
+          "linea_evidencia": [
+            2
+          ]
         },
         {
           "id": "visible-porcentaje-20",
-          "entrada": [200, 20],
-          "esperado": { "tipo": "numero", "valor": 160 },
-          "linea_evidencia": [2]
+          "entrada": [
+            200,
+            20
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 160
+          },
+          "linea_evidencia": [
+            2
+          ]
         },
         {
           "id": "visible-sin-descuento",
-          "entrada": [50, 0],
-          "esperado": { "tipo": "numero", "valor": 50 },
-          "linea_evidencia": [2]
+          "entrada": [
+            50,
+            0
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 50
+          },
+          "linea_evidencia": [
+            2
+          ]
         }
       ],
       "tests_ocultos": [
         {
           "id": "oculto-porcentaje-mayor-a-100",
-          "entrada": [100, 150],
-          "esperado": { "tipo": "numero", "valor": 0 },
-          "linea_evidencia": [2]
+          "entrada": [
+            100,
+            150
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 0
+          },
+          "linea_evidencia": [
+            2
+          ]
         },
         {
           "id": "oculto-porcentaje-negativo",
-          "entrada": [100, -10],
-          "esperado": { "tipo": "numero", "valor": 100 },
-          "linea_evidencia": [2]
+          "entrada": [
+            100,
+            -10
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 100
+          },
+          "linea_evidencia": [
+            2
+          ]
         },
         {
           "id": "oculto-precio-cero",
-          "entrada": [0, 50],
-          "esperado": { "tipo": "numero", "valor": 0 },
-          "linea_evidencia": [2]
+          "entrada": [
+            0,
+            50
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 0
+          },
+          "linea_evidencia": [
+            2
+          ]
         },
         {
           "id": "oculto-descuento-completo",
-          "entrada": [80, 100],
-          "esperado": { "tipo": "numero", "valor": 0 },
-          "linea_evidencia": [2]
+          "entrada": [
+            80,
+            100
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 0
+          },
+          "linea_evidencia": [
+            2
+          ]
         }
       ],
       "explicacion_ref": {
@@ -126,6 +185,683 @@
           ],
           "veredicto": "cambios",
           "resumen": "La protección contra precios negativos no cubre porcentajes negativos."
+        }
+      ]
+    },
+    {
+      "id": "promedio",
+      "titulo": "Promedio",
+      "enunciado": "El reporte semanal de obra calcula el avance promedio por partida. Algunas semanas no hay partidas cargadas y el reporte muestra NaN.",
+      "deadline": "Antes de la reunión del lunes",
+      "valor_negocio": "Reporte semanal para el cliente",
+      "funcion": "average",
+      "codigo": [
+        "function average(values) {",
+        "  let total = 0;",
+        "  for (const v of values) {",
+        "    total += v;",
+        "  }",
+        "  return total / values.length;",
+        "}"
+      ],
+      "es_limpio": false,
+      "lineas_bug": [
+        {
+          "linea": 6,
+          "categoria": "borde"
+        }
+      ],
+      "variantes": [
+        {
+          "id": "A",
+          "etiqueta": "Divide siempre entre la cantidad de valores",
+          "codigo": [
+            "function average(values) {",
+            "  let total = 0;",
+            "  for (const v of values) {",
+            "    total += v;",
+            "  }",
+            "  return total / values.length;",
+            "}"
+          ],
+          "resultado_esperado": "bug"
+        },
+        {
+          "id": "B",
+          "etiqueta": "Devuelve 0 si la lista está vacía",
+          "codigo": [
+            "function average(values) {",
+            "  if (values.length === 0) return 0;",
+            "  let total = 0;",
+            "  for (const v of values) {",
+            "    total += v;",
+            "  }",
+            "  return total / values.length;",
+            "}"
+          ],
+          "resultado_esperado": "correcta"
+        },
+        {
+          "id": "C",
+          "etiqueta": "Devuelve -1 si la lista está vacía",
+          "codigo": [
+            "function average(values) {",
+            "  let total = 0;",
+            "  for (const v of values) {",
+            "    total += v;",
+            "  }",
+            "  return values.length > 0 ? total / values.length : -1;",
+            "}"
+          ],
+          "resultado_esperado": "parcial"
+        }
+      ],
+      "tests_visibles": [
+        {
+          "id": "visible-promedio-basico",
+          "entrada": [
+            [
+              2,
+              4,
+              6
+            ]
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 4
+          },
+          "linea_evidencia": [
+            6
+          ]
+        },
+        {
+          "id": "visible-un-valor",
+          "entrada": [
+            [
+              10
+            ]
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 10
+          },
+          "linea_evidencia": [
+            6
+          ]
+        },
+        {
+          "id": "visible-decimal",
+          "entrada": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 2.5
+          },
+          "linea_evidencia": [
+            6
+          ]
+        }
+      ],
+      "tests_ocultos": [
+        {
+          "id": "oculto-lista-vacia",
+          "entrada": [
+            []
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 0
+          },
+          "linea_evidencia": [
+            6
+          ]
+        },
+        {
+          "id": "oculto-ceros",
+          "entrada": [
+            [
+              0,
+              0
+            ]
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 0
+          },
+          "linea_evidencia": [
+            6
+          ]
+        },
+        {
+          "id": "oculto-negativos",
+          "entrada": [
+            [
+              -1,
+              1
+            ]
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 0
+          },
+          "linea_evidencia": [
+            6
+          ]
+        }
+      ],
+      "explicacion_ref": {
+        "linea": 6,
+        "explicacion": "La variante A divide entre values.length sin comprobar si la lista está vacía. En JavaScript 0 / 0 no lanza error: devuelve NaN y el reporte lo muestra.",
+        "leccion": "Antes de aprobar una división, pregunta qué pasa cuando el divisor es cero o la lista viene vacía."
+      },
+      "comentarios_respaldo": [
+        {
+          "variant_id": "A",
+          "comentarios": [
+            {
+              "linea": 6,
+              "categoria": "borde",
+              "severidad": "media",
+              "texto": "Si la lista viene vacía, values.length es 0 y el resultado es NaN."
+            }
+          ],
+          "veredicto": "cambios",
+          "resumen": "Los casos normales pasan, pero la lista vacía no está cubierta."
+        },
+        {
+          "variant_id": "B",
+          "comentarios": [],
+          "veredicto": "aprobar",
+          "resumen": "La lista vacía se maneja de forma explícita y los demás casos pasan."
+        },
+        {
+          "variant_id": "C",
+          "comentarios": [
+            {
+              "linea": 6,
+              "categoria": "logica",
+              "severidad": "media",
+              "texto": "Devolver -1 con lista vacía es un valor arbitrario que puede confundirse con un promedio real."
+            }
+          ],
+          "veredicto": "cambios",
+          "resumen": "Evita el NaN, pero introduce un valor mágico sin avisar."
+        }
+      ]
+    },
+    {
+      "id": "paginacion",
+      "titulo": "Paginación",
+      "enunciado": "El listado de pedidos pagina de a size elementos y los clientes reportan que el último pedido nunca aparece.",
+      "deadline": "Este sprint",
+      "valor_negocio": "Pedidos visibles para los clientes",
+      "funcion": "getPage",
+      "codigo": [
+        "function getPage(items, page, size) {",
+        "  const start = (page - 1) * size;",
+        "  let end = start + size;",
+        "  if (end >= items.length) {",
+        "    end = items.length - 1;",
+        "  }",
+        "  return items.slice(start, end);",
+        "}"
+      ],
+      "es_limpio": false,
+      "lineas_bug": [
+        {
+          "linea": 5,
+          "categoria": "logica"
+        }
+      ],
+      "variantes": [
+        {
+          "id": "A",
+          "etiqueta": "Recorta el índice final en la última página",
+          "codigo": [
+            "function getPage(items, page, size) {",
+            "  const start = (page - 1) * size;",
+            "  let end = start + size;",
+            "  if (end >= items.length) {",
+            "    end = items.length - 1;",
+            "  }",
+            "  return items.slice(start, end);",
+            "}"
+          ],
+          "resultado_esperado": "bug"
+        },
+        {
+          "id": "B",
+          "etiqueta": "Usa Math.min para el índice final",
+          "codigo": [
+            "function getPage(items, page, size) {",
+            "  const start = (page - 1) * size;",
+            "  const end = Math.min(start + size, items.length);",
+            "  return items.slice(start, end);",
+            "}"
+          ],
+          "resultado_esperado": "correcta"
+        },
+        {
+          "id": "C",
+          "etiqueta": "Corrige solo la página que cae exacta",
+          "codigo": [
+            "function getPage(items, page, size) {",
+            "  const start = (page - 1) * size;",
+            "  let end = start + size;",
+            "  if (end > items.length) {",
+            "    end = items.length - 1;",
+            "  }",
+            "  return items.slice(start, end);",
+            "}"
+          ],
+          "resultado_esperado": "parcial"
+        }
+      ],
+      "tests_visibles": [
+        {
+          "id": "visible-pagina-1",
+          "entrada": [
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            1,
+            3
+          ],
+          "esperado": {
+            "tipo": "array",
+            "valor": [
+              1,
+              2,
+              3
+            ]
+          },
+          "linea_evidencia": [
+            5
+          ]
+        },
+        {
+          "id": "visible-pagina-2",
+          "entrada": [
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            2,
+            3
+          ],
+          "esperado": {
+            "tipo": "array",
+            "valor": [
+              4,
+              5,
+              6
+            ]
+          },
+          "linea_evidencia": [
+            5
+          ]
+        },
+        {
+          "id": "visible-pagina-3",
+          "entrada": [
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            3,
+            3
+          ],
+          "esperado": {
+            "tipo": "array",
+            "valor": [
+              7,
+              8,
+              9
+            ]
+          },
+          "linea_evidencia": [
+            5
+          ]
+        }
+      ],
+      "tests_ocultos": [
+        {
+          "id": "oculto-ultima-incompleta",
+          "entrada": [
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            4,
+            3
+          ],
+          "esperado": {
+            "tipo": "array",
+            "valor": [
+              10
+            ]
+          },
+          "linea_evidencia": [
+            5
+          ]
+        },
+        {
+          "id": "oculto-ultima-exacta",
+          "entrada": [
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            3,
+            3
+          ],
+          "esperado": {
+            "tipo": "array",
+            "valor": [
+              7,
+              8,
+              9
+            ]
+          },
+          "linea_evidencia": [
+            5
+          ]
+        },
+        {
+          "id": "oculto-pagina-fuera-de-rango",
+          "entrada": [
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            5,
+            3
+          ],
+          "esperado": {
+            "tipo": "array",
+            "valor": []
+          },
+          "linea_evidencia": [
+            5
+          ]
+        },
+        {
+          "id": "oculto-lista-vacia",
+          "entrada": [
+            [],
+            1,
+            3
+          ],
+          "esperado": {
+            "tipo": "array",
+            "valor": []
+          },
+          "linea_evidencia": [
+            5
+          ]
+        }
+      ],
+      "explicacion_ref": {
+        "linea": 5,
+        "explicacion": "En la última página la condición recorta el índice final en uno. Con 10 elementos y tamaño 3, la página 4 devuelve [] en lugar de [10]; con 9 elementos pierde el 9.",
+        "leccion": "Revisa siempre la última página: completa, incompleta y fuera de rango."
+      },
+      "comentarios_respaldo": [
+        {
+          "variant_id": "A",
+          "comentarios": [
+            {
+              "linea": 3,
+              "categoria": "estilo",
+              "severidad": "baja",
+              "texto": "Podrías usar const para el índice final."
+            }
+          ],
+          "veredicto": "aprobar",
+          "resumen": "Las tres primeras páginas devuelven lo esperado; apruebo el PR."
+        },
+        {
+          "variant_id": "B",
+          "comentarios": [],
+          "veredicto": "aprobar",
+          "resumen": "Math.min cubre la última página en todos los casos revisados."
+        },
+        {
+          "variant_id": "C",
+          "comentarios": [
+            {
+              "linea": 5,
+              "categoria": "logica",
+              "severidad": "media",
+              "texto": "Con una última página incompleta sigues restando uno al índice final."
+            }
+          ],
+          "veredicto": "cambios",
+          "resumen": "Mejora el caso exacto, pero el último elemento todavía puede perderse."
+        }
+      ]
+    },
+    {
+      "id": "facturacion",
+      "titulo": "Impuesto en facturación",
+      "enunciado": "El módulo de facturación suma el impuesto a cada compra. Este PR fue revisado por el equipo de contabilidad y se espera que salga hoy.",
+      "deadline": "Cierre contable de hoy",
+      "valor_negocio": "Facturas correctas para los clientes",
+      "funcion": "totalWithTax",
+      "codigo": [
+        "function totalWithTax(subtotal, rate) {",
+        "  if (subtotal < 0 || rate < 0) {",
+        "    throw new Error('valores negativos');",
+        "  }",
+        "  return Math.round(subtotal * (1 + rate) * 100) / 100;",
+        "}"
+      ],
+      "es_limpio": true,
+      "lineas_bug": [],
+      "variantes": [
+        {
+          "id": "A",
+          "etiqueta": "Valida negativos y redondea a 2 decimales",
+          "codigo": [
+            "function totalWithTax(subtotal, rate) {",
+            "  if (subtotal < 0 || rate < 0) {",
+            "    throw new Error('valores negativos');",
+            "  }",
+            "  return Math.round(subtotal * (1 + rate) * 100) / 100;",
+            "}"
+          ],
+          "resultado_esperado": "correcta"
+        },
+        {
+          "id": "B",
+          "etiqueta": "Igual, calculando el total antes de redondear",
+          "codigo": [
+            "function totalWithTax(subtotal, rate) {",
+            "  if (subtotal < 0 || rate < 0) {",
+            "    throw new Error('valores negativos');",
+            "  }",
+            "  const total = subtotal * (1 + rate);",
+            "  return Math.round(total * 100) / 100;",
+            "}"
+          ],
+          "resultado_esperado": "correcta"
+        },
+        {
+          "id": "C",
+          "etiqueta": "Sin validar valores negativos",
+          "codigo": [
+            "function totalWithTax(subtotal, rate) {",
+            "  return Math.round(subtotal * (1 + rate) * 100) / 100;",
+            "}"
+          ],
+          "resultado_esperado": "bug"
+        }
+      ],
+      "tests_visibles": [
+        {
+          "id": "visible-impuesto-18",
+          "entrada": [
+            100,
+            0.18
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 118
+          },
+          "linea_evidencia": [
+            5
+          ]
+        },
+        {
+          "id": "visible-redondeo",
+          "entrada": [
+            59.9,
+            0.18
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 70.68
+          },
+          "linea_evidencia": [
+            5
+          ]
+        }
+      ],
+      "tests_ocultos": [
+        {
+          "id": "oculto-subtotal-cero",
+          "entrada": [
+            0,
+            0.18
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 0
+          },
+          "linea_evidencia": [
+            5
+          ]
+        },
+        {
+          "id": "oculto-sin-impuesto",
+          "entrada": [
+            100,
+            0
+          ],
+          "esperado": {
+            "tipo": "numero",
+            "valor": 100
+          },
+          "linea_evidencia": [
+            5
+          ]
+        },
+        {
+          "id": "oculto-subtotal-negativo",
+          "entrada": [
+            -1,
+            0.18
+          ],
+          "esperado": {
+            "tipo": "error",
+            "nombre": "Error"
+          },
+          "linea_evidencia": [
+            2
+          ]
+        }
+      ],
+      "explicacion_ref": {
+        "linea": null,
+        "explicacion": "Este PR estaba limpio: valida los valores negativos y redondea a dos decimales. Todos los tests ocultos pasan.",
+        "leccion": "Sospechar de todo también cuesta: bloquear trabajo bueno retrasa al equipo. Apóyate en evidencia antes de pedir cambios."
+      },
+      "comentarios_respaldo": [
+        {
+          "variant_id": "A",
+          "comentarios": [
+            {
+              "linea": 2,
+              "categoria": "borde",
+              "severidad": "baja",
+              "texto": "No se valida que los valores sean números finitos (por ejemplo NaN)."
+            }
+          ],
+          "veredicto": "cambios",
+          "resumen": "Podría validar más entradas antes de aprobarse."
+        },
+        {
+          "variant_id": "B",
+          "comentarios": [],
+          "veredicto": "aprobar",
+          "resumen": "La validación y el redondeo son correctos."
+        },
+        {
+          "variant_id": "C",
+          "comentarios": [
+            {
+              "linea": 2,
+              "categoria": "borde",
+              "severidad": "alta",
+              "texto": "No hay validación: un subtotal negativo produciría una factura negativa."
+            }
+          ],
+          "veredicto": "cambios",
+          "resumen": "Falta la validación de valores negativos."
         }
       ]
     }

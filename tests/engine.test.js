@@ -112,3 +112,23 @@ test("el perfil agrega eventos sin mutar el estado anterior", () => {
   });
   assert.throws(() => recordEvent(updated, { type: "unknown" }), /desconocido/);
 });
+
+
+// ---- Tickets 2 a 4: resultado esperado por variante (regla de oro) ----
+const EXPECTED_HIDDEN_FAILS = {
+  descuento: { A: 2, B: 0, C: 1 },
+  promedio: { A: 1, B: 0, C: 1 },
+  paginacion: { A: 2, B: 0, C: 1 },
+  facturacion: { A: 0, B: 0, C: 1 }
+};
+
+for (const [id, byVariant] of Object.entries(EXPECTED_HIDDEN_FAILS)) {
+  const t = ticketData.tickets.find((item) => item.id === id);
+  for (const [variantId, failures] of Object.entries(byVariant)) {
+    test(`${id}/${variantId}: pasa todos los visibles y falla ${failures} oculto(s)`, () => {
+      assert.ok(t, `falta el ticket ${id}`);
+      assert.equal(runTests({ ticket: t, variantId, suite: "visible" }).allPassed, true);
+      assert.equal(runTests({ ticket: t, variantId, suite: "hidden" }).failed.length, failures);
+    });
+  }
+}
