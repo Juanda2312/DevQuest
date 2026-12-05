@@ -11,9 +11,9 @@ const CFG = { incidentMs: 3500, deployIncidentMs: 10000, nextMailMs: 2200 };
 const TAGS = { borde: 'Borde', seguridad: 'Seguridad', rendimiento: 'Rendimiento', logica: 'Lógica', estilo: 'Estilo' };
 const MAX_MARKS = 3;
 const GAME_MODES = [
-  { id: 'mail', label: 'Modo A · CazaBugs' },
-  { id: 'deploy', label: 'Modo C · Deploy' },
-  { id: 'sprint', label: 'Modo B · Sprint' }
+  { id: 'mail', label: 'CazaBugs' },
+  { id: 'deploy', label: 'Deploy' },
+  { id: 'sprint', label: 'Liderazgo de Sprint' }
 ];
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -138,7 +138,7 @@ function hero() {
 
 /* ---------- Escritorio ---------- */
 function icons() {
-  const list = [['mail', '✉', 'Modo A · CazaBugs'], ['perfil', '▥', 'Mi perfil'], ['deploy', '↥', 'Modo C · Deploy'], ['sprint', '▦', 'Modo B · Sprint']];
+  const list = [['perfil', '▥', 'Mi perfil'], ['mail', '✉', 'CazaBugs'], ['deploy', '↥', 'Deploy'], ['sprint', '▦', 'Liderazgo de Sprint']];
   const unread = inbox.filter(m => m.status === 'nuevo').length;
   $('#icons').innerHTML = list.map(([id, g, n]) => `<button class="ic" data-ic="${id}"><i>${g}</i><span>${n}</span>${id === 'mail' && unread ? `<em class="dot" style="font-style:normal">${unread}</em>` : ''}</button>`).join('');
 }
@@ -153,7 +153,7 @@ function setWindowMode(mode) {
   toggle.title = `Diseño: ${mode === 'full' ? 'pantalla completa' : 'ventanas flotantes'}`;
 }
 
-/* ---------- Liderazgo de Sprint (Modo B) ---------- */
+/* ---------- Liderazgo de Sprint ---------- */
 function sprintAssignments() {
   return SPRINT_SCENARIO.tareas
     .filter(task => B.asignaciones[task.id])
@@ -382,7 +382,7 @@ function deliver(first) {
   inbox.push({ t, status: 'nuevo' }); mailSel = inbox.length - 1;
   toast(`Nuevo correo: [URGENTE] Revisar PR · ${t.titulo}`);
   if (first) chatMessage('Marta', 'Producto', '¿Ya viste el PR? Cada hora perdemos ventas.');
-  refresh(); if (first) mail();
+  refresh();
 }
 const chip = s => s === 'aprobado' ? '<span class="chip a">✓ Aprobado</span>' : s === 'cambios' ? '<span class="chip c">✎ Cambios pedidos</span>' : s === 'leido' ? '<span class="chip a">Leído</span>' : '<span class="chip n">Nuevo</span>';
 function patron() {
