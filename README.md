@@ -4,7 +4,7 @@
 
 > **ConstruThon 2026** · Equipo de 3 personas · Simulador para entrenar el criterio de revisión de código.
 
-**Estado:** planificación inicial. La aplicación, los tickets y el despliegue funcional todavía están pendientes; este README no afirma que las funciones descritas ya estén implementadas.
+**Estado:** interfaz inicial del Modo A y núcleo determinista de lógica/contenido implementados. La interfaz todavía usa datos fijos y un revisor simulado; conectar el motor y desplegar el juego siguen pendientes.
 
 ## Antes de entregar
 
@@ -25,7 +25,9 @@
 
 ## 2. Cómo probar la solución — criterio B
 
-La aplicación de juego y el enlace público todavía están pendientes. El proxy de IA está implementado como Cloudflare Worker; las claves y el despliegue deben configurarse por el equipo.
+La interfaz inicial del Modo A ya se puede abrir localmente, pero todavía usa datos fijos y una respuesta de respaldo simulada; el ejecutor y la puntuación deterministas aún no están conectados a esa interfaz. El ticket de Descuento, el ejecutor de tests y el perfil base se comprueban con `npm test`. La puntuación asigna +2 al acierto exacto, +1 a la línea correcta con etiqueta equivocada, -0.5 a una falsa alarma y 0 a una omisión. No hay enlace público de juego; se añadirá cuando el ciclo integrado esté desplegado.
+
+El proxy de IA está implementado como Cloudflare Worker; las claves y el despliegue deben configurarse por el equipo.
 
 **Ejecución local prevista:** servir los archivos estáticos desde la raíz del repositorio con:
 
@@ -58,7 +60,9 @@ La integración ofrece `/review` y `/postmortem` mediante un Cloudflare Worker, 
 | Herramienta o modelo | Para qué se prevé usar | Dónde corre |
 |---|---|---|
 | Groq (`llama-3.3-70b-versatile`) y Gemini (`gemini-2.5-flash`) | Revisor de PR por línea y post-mortem, con salida JSON estricta | API del proveedor llamada desde un Cloudflare Worker; claves `GROQ_API_KEY` y `GEMINI_API_KEY` configuradas solo como secretos |
-| Motor determinista de DevQuest | Ejecutar tests visibles/ocultos, resolver el resultado y calcular el perfil | JavaScript en el navegador; nunca ejecuta código escrito por quien juega |
+| Motor determinista de DevQuest | Ejecutar los tests predefinidos del ticket 1, puntuar marcas y registrar eventos de perfil | JavaScript en módulos ES; usa implementaciones estáticas y nunca ejecuta el código mostrado en el ticket. Aún no está conectado a la UI |
+
+La interfaz actual usa un revisor simulado con el comentario de respaldo del ticket; todavía no realiza llamadas a un modelo de IA.
 
 El contrato de las rutas y validaciones está implementado. El cliente valida que los comentarios citen líneas existentes y que el post-mortem cite evidencia de un test oculto fallido. Si la IA no responde o no supera la validación, se usa el texto de respaldo del ticket y se devuelve la fuente para mostrar el aviso; el jugador toma la decisión final. Las claves del Worker no se han configurado ni el servicio se ha desplegado desde este entorno.
 
@@ -76,7 +80,9 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 
 | Componente | Origen y licencia | Estado |
 |---|---|---|
-| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework añadida | En implementación |
+| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | UI inicial implementada; motor base disponible en módulos separados |
+| Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
+| Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
 | Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker implementado; despliegue pendiente |
 | Groq y Gemini | APIs de modelos; revisar términos y límites del plan elegido | Integración implementada; secretos y despliegue pendientes |
 | Imagen de encabezado ConstruThon | Recurso alojado en `AECODE-ConstruThon/correo-assets`; licencia/permiso por verificar | Pendiente |

@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { scoreReview } from "../js/engine/scoring.js";
+import { createProfile, recordEvent, summarizeProfile } from "../js/engine/profile.js";
+import { runTests } from "../js/engine/tests.js";
+
+const ticketData = JSON.parse(
+  await readFile(new URL("../data/tickets.json", import.meta.url), "utf8")
+);
+const ticket = ticketData.tickets.find(({ id }) => id === "descuento");
+
+test("Ticket 1 conserva líneas numeradas, variantes A/B/C y respaldos", () => {
+  assert.deepEqual(ticket.lineas_bug, [{ linea: 2, categoria: "borde" }]);
+  assert.deepEqual(ticket.variantes.map(({ id }) => id), ["A", "B", "C"]);
+  assert.deepEqual(
+    ticket.variantes[0].codigo,
+    ticket.codigo
+  );
+  assert.deepEqual(
+    ticket.comentarios_respaldo.map(({ variant_id }) => variant_id),
+    ["A", "B", "C"]
+  );
+  assert.equal(ticket.comentarios_respaldo[0].veredicto, "aprobar");
+});
+
+test("las tres variantes pasan los tests visibles y fallan los ocultos definidos", () => {
+  for (const variantId of ["A", "B", "C"]) {
+    assert.equal(runTests({ ticket, variantId, suite: "visible" }).allPassed, true);
+  }
+
+  const hiddenA = runTests({ ticket, variantId: "A", suite: "hidden" });
+  const hiddenB = runTests({ ticket, variantId: "B", suite: "hidden" });
+  const hiddenC = runTests({ ticket, variantId: "C", suite: "hidden" });
+  assert.deepEqual(hiddenA.failed.map(({ id }) => id), [
+    "oculto-porcentaje-mayor-a-100",
+    "oculto-porcentaje-negativo"
+  ]);
+  assert.equal(hiddenB.allPassed, true);
+  assert.deepEqual(hiddenC.failed.map(({ id }) => id), ["oculto-porcentaje-negativo"]);
+  assert.deepEqual(hiddenA.failed[0].obtenido, { tipo: "numero", valor: -50 });
+});
+
+test("el ejecutor rechaza suites y variantes desconocidas", () => {
+  assert.throws(
+    () => runTests({ ticket, variantId: "D", suite: "hidden" }),
+    /No hay implementación/
+  );
+  assert.throws(
+    () => runTests({ ticket, variantId: "A", suite: "all" }),
+    /Suite de tests desconocida/
+  );
+});
+
+test("la puntuación distingue acierto exacto, etiqueta, falsa alarma y omisión", () => {
+  const score = scoreReview({
+    truth: [
+      { linea: 2, categoria: "borde" },
+      { linea: 5, categoria: "logica" }
+    ],
+    marks: [
+      { linea: 2, categoria: "borde" },
+      { linea: 5, categoria: "seguridad" },
+      { linea: 3, categoria: "estilo" }
+    ]
+  });
+
+  assert.equal(score.exact.length, 1);
+  assert.equal(score.wrongLabel.length, 1);
+  assert.equal(score.falseAlarm.length, 1);
+  assert.equal(score.omissions.length, 0);
+  assert.equal(score.points, 2.5);
+});
+
+test("la puntuación no duplica marcas en una misma línea y cuenta omisiones", () => {
+  const score = scoreReview({
+    truth: [{ linea: 2, categoria: "borde" }],
+    marks: [
+      { linea: 2, categoria: "estilo" },
+      { linea: 2, categoria: "borde" }
+    ]
+  });
+
+  assert.equal(score.wrongLabel.length, 1);
+  assert.equal(score.exact.length, 0);
+  assert.equal(score.omissions.length, 0);
+  assert.equal(score.points, 1);
+
+  const omission = scoreReview({
+    truth: [{ linea: 2, categoria: "borde" }],
+    marks: []
+  });
+  assert.equal(omission.omissions.length, 1);
+  assert.equal(omission.points, 0);
+});
+
+test("el perfil agrega eventos sin mutar el estado anterior", () => {
+  const initial = createProfile();
+  const marked = recordEvent(initial, { type: "line_marked", linea: 2, categoria: "borde" });
+  const updated = recordEvent(marked, { type: "incident", ticket_id: "descuento" });
+
+  assert.deepEqual(initial.events, []);
+  assert.equal(updated.events.length, 2);
+  assert.deepEqual(summarizeProfile(updated), {
+    lineas_marcadas: 1,
+    marcas_ia_adoptadas: 0,
+    decisiones_a: 0,
+    variantes_seleccionadas: 0,
+    decisiones_c: 0,
+    incidentes: 1,
+    correcciones: 0
+  });
+  assert.throws(() => recordEvent(updated, { type: "unknown" }), /desconocido/);
+});
