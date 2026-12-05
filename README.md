@@ -63,6 +63,7 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 | Componente | Origen y licencia | Estado |
 |---|---|---|
 | HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework prevista | Previsto |
+| Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
 | Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Previsto |
 | Groq o Gemini | Proveedor/modelo por confirmar; revisar términos y límites del plan elegido | Pendiente |
 | Imagen de encabezado ConstruThon | Recurso alojado en `AECODE-ConstruThon/correo-assets`; licencia/permiso por verificar | Pendiente |
