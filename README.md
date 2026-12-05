@@ -21,11 +21,11 @@
 
 **Para quién:** estudiantes de programación, bootcamps, universidades y equipos que incorporan desarrolladores junior.
 
-**Qué cambia:** la persona puede recorrer tres misiones conectadas —revisar un PR, desplegar una variante o liderar un sprint— en el orden que prefiera. Los accesos desde el escritorio y los enlaces al terminar una misión permiten cambiar de rol sin perder el perfil compartido. Cada resultado muestra evidencia; la decisión final sigue siendo de quien juega.
+**Qué cambia:** la persona puede recorrer tres misiones conectadas —revisar un PR, desplegar una variante o liderar un sprint— en el orden que prefiera. El turno reúne las tres misiones y sus métricas en un panel de inicio; las actividades se abren a pantalla completa por defecto y se puede alternar a ventanas flotantes. Los accesos desde el escritorio y los enlaces al terminar una misión permiten cambiar de rol sin perder el perfil compartido. Cada resultado muestra evidencia; la decisión final sigue siendo de quien juega.
 
 ## 2. Cómo probar la solución — criterio B
 
-La interfaz de escritorio ofrece tres ciclos conectados. Desde el centro del escritorio se puede abrir cualquiera; al iniciar o terminar un ciclo también se sugieren los otros modos. No hay un orden obligatorio y el perfil de la sesión es compartido:
+La interfaz de escritorio ofrece un panel del turno con métricas de CazaBugs, Deploy y Sprint, accesos directos a las tres misiones y un perfil completo. Las misiones se abren a pantalla completa por defecto; el control de diseño de la barra inferior permite alternar a ventanas flotantes y volver al modo maximizado. Los iconos del escritorio también permiten abrir cada modo. Al iniciar o terminar un ciclo se sugieren los otros modos. No hay un orden obligatorio y el perfil de la sesión es compartido:
 
 - **CazaBugs:** abre los PR que llegan al correo, permite marcar hasta tres líneas, consultar y ajustar una vez la opinión de IA, y decidir si aprobar o pedir cambios. Los tests ocultos determinan el resultado y la puntuación.
 - **Deploy:** permite comparar el código de las tres variantes A/B/C, cuyas letras se asignan al azar en cada ejercicio y sesión, y elegir una sin pistas en sus títulos. Después puedes revisar su PR con la misma IA y hacer merge o corregir (máximo dos correcciones). El merge ejecuta los tests ocultos; si fallan, aparece un incidente diferido y un post-mortem con evidencia.
@@ -68,7 +68,7 @@ La integración ofrece `/review` y `/postmortem` para CazaBugs y Deploy, y `/ass
 | Groq (`llama-3.3-70b-versatile`) y Gemini (`gemini-2.5-flash`) | Revisión de PR, post-mortem, sugerencia de asignación y retrospectiva, con salida JSON estricta | API del proveedor llamada desde un Cloudflare Worker; claves `GROQ_API_KEY` y `GEMINI_API_KEY` configuradas solo como secretos |
 | Motor determinista de DevQuest | Ejecutar tests, puntuar marcas, simular duración/riesgo/carga del sprint y registrar eventos de perfil | JavaScript en módulos ES; usa implementaciones y escenarios estáticos y nunca ejecuta código de tickets |
 
-El jugador conserva la decisión final; la puntuación, el resultado de producción y el incidente siguen determinados por el motor, no por el modelo de IA.
+El jugador conserva la decisión final; la puntuación, el resultado de producción y el incidente siguen determinados por el motor, no por el modelo de IA. El panel del turno y su vista de métricas presentan el progreso de los tres modos sin cambiar las decisiones ni los resultados de los motores.
 
 ## 4. Viabilidad — criterio D
 
@@ -76,6 +76,7 @@ El jugador conserva la decisión final; la puntuación, el resultado de producci
 - **Límites:** cantidad de solicitudes y tokens, disponibilidad del proveedor y cobertura limitada de tickets. Hay timeout, reintento acotado y proveedor secundario; si ambos fallan, se conserva el flujo con texto de respaldo.
 - **Simulación:** Deploy aleatoriza las etiquetas A/B/C en cada ticket y sesión, mantiene el código de las tres opciones disponible para comparar y muestra un incidente después de 10 segundos (o antes si se salta la espera); ajustar `deployIncidentMs` en `js/ui/app.js` para cambiar el plazo.
 - **Recorrido entre modos:** las misiones se pueden iniciar o alternar sin orden obligatorio; el perfil conserva el progreso mientras no se reinicie la sesión.
+- **Interfaz:** el modo de pantalla completa es el predeterminado; se puede cambiar en cualquier momento a ventanas flotantes desde la barra inferior. En pantallas pequeñas, las misiones ocupan el espacio disponible para mantener legibles los controles.
 - **Privacidad y seguridad:** no se solicitan datos personales; las claves no se incluyen en el repositorio ni en el navegador. Los tickets usan datos de prueba y fragmentos de código preparados por el equipo. El Worker es público: CORS restringe orígenes de navegador, pero no autentica clientes ni evita solicitudes directas; añadir límites de uso antes de difundirlo ampliamente.
 - **Alcance del simulador:** el sprint usa tres perfiles ficticios, tres tareas y fórmulas deterministas explícitas. El resultado orienta una conversación de equipo; no reemplaza estimaciones ni decisiones profesionales reales.
 - **Siguiente paso para un piloto:** ampliar tickets y escenarios, medir el uso/costo real y evaluar cuentas de usuario solo si hacen falta.
@@ -87,7 +88,7 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 
 | Componente | Origen y licencia | Estado |
 |---|---|---|
-| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | CazaBugs, Deploy (comparación de código y etiquetas aleatorias), Sprint, navegación entre modos y perfil de sesión compartido |
+| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | CazaBugs, Deploy (comparación de código y etiquetas aleatorias), Sprint, panel de turno con métricas, vistas a pantalla completa o ventanas flotantes, navegación entre modos y perfil de sesión compartido |
 | Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
 | Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
 | Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker para A y B; juego pendiente |
