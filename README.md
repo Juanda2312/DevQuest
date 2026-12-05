@@ -4,15 +4,17 @@
 
 > **ConstruThon 2026** · Equipo de 3 personas · Simulador para entrenar el criterio de revisión de código.
 
-**Estado:** CazaBugs (revisión de PR), Deploy (variantes listas) y Liderazgo de Sprint están conectados a sus motores; las rutas IA de Sprint están implementadas en el Worker local. Hay que volver a desplegarlo para activarlas en Cloudflare. El sitio está publicado en [GitHub Pages](https://juanda2312.github.io/ct-082-synnous/).
+**Estado:** La demo está publicada en [GitHub Pages](https://juanda2312.github.io/ct-082-synnous/). CazaBugs, Deploy y Liderazgo de Sprint están conectados a sus motores; el Worker de producción ofrece las rutas de IA mediante OpenRouter.
 
 ## Antes de entregar
 
 - [ ] Completar los ciclos principales de CazaBugs y Deploy sin errores.
-- [ ] Publicar un enlace de prueba que abra sin iniciar sesión y probarlo en incógnito y en móvil.
+- [x] Publicar la demo; no requiere cuenta y pide un nombre o apodo para la sesión.
+- [ ] Probar la demo en incógnito y en móvil.
 - [ ] Agregar la cuenta de AECODE como miembro del repositorio.
 - [ ] Revisar el repositorio y su historial para confirmar que no haya claves, contraseñas ni datos personales.
-- [ ] Declarar los modelos de IA, herramientas y licencias realmente utilizados.
+- [x] Declarar el modelo de IA y las herramientas utilizadas en las secciones 3 y 5.
+- [ ] Verificar el permiso de la imagen del encabezado y completar el titular en `LICENSE`.
 - [ ] Completar una prueba con una persona externa y enviar el formulario oficial.
 
 ## 1. Problema e impacto — criterio A
@@ -37,7 +39,7 @@ Ante fallo de red, clave ausente o respuesta inválida, se muestra el texto fijo
 
 El proxy de IA está desplegado en Cloudflare Worker: `https://devquest-ai-proxy.devquest-synnous025.workers.dev`.
 
-Las rutas nuevas `/assignment` y `/retrospective` están en el código local del Worker. El Worker ahora usa OpenRouter; para activarlo, configura `OPENROUTER_API_KEY` como secreto de Cloudflare y despliega la versión actualizada con los comandos indicados abajo.
+El Worker de producción ya usa OpenRouter y ofrece `/review`, `/postmortem`, `/assignment` y `/retrospective`. El secreto `OPENROUTER_API_KEY` se configura en Cloudflare; la clave nunca se incluye en el sitio web.
 
 **Ejecución local prevista:** servir los archivos estáticos desde la raíz del repositorio con:
 
@@ -55,11 +57,16 @@ cp worker/.dev.vars.example worker/.dev.vars
 npx wrangler@latest dev --config worker/wrangler.toml
 ```
 
-Para desplegar o actualizar el Worker, inicia sesión y configura la clave como secreto de Cloudflare. Wrangler la pide interactivamente:
+El Worker ya está desplegado. Para configurar o rotar la clave (Wrangler la pide interactivamente):
 
 ```bash
 npx wrangler@latest login
 npx wrangler@latest secret put OPENROUTER_API_KEY --config worker/wrangler.toml
+```
+
+Para publicar cambios posteriores del Worker:
+
+```bash
 npx wrangler@latest deploy --config worker/wrangler.toml
 ```
 
@@ -71,7 +78,7 @@ La planificación de archivos, contratos, horarios y verificación está en [doc
 
 ## 3. Uso de IA — criterio C
 
-La integración ofrece `/review` y `/postmortem` para CazaBugs y Deploy, y `/assignment` y `/retrospective` para Liderazgo de Sprint. Los tres modos se pueden alternar durante la sesión y comparten el perfil local; cambiar de misión no reinicia ni mezcla sus motores. El Worker consulta OpenRouter con `meta-llama/llama-3.3-70b-instruct`, reintenta una vez si la respuesta falla y valida localmente cada respuesta antes de devolverla. La UI envía solo tests visibles a `/review` y solo tests ocultos fallidos confirmados por el motor a `/postmortem`; los clientes validan los esquemas y que las líneas citadas existan en el código de la variante revisada. En Deploy, el motor conserva el ID real de cada implementación: el barajado de las etiquetas A/B/C solo cambia cómo se presentan al jugador. Las rutas de Sprint reciben perfiles y resultados ficticios del escenario, validan asignaciones únicas y solo admiten factores calculados por el motor. Ante clave ausente, fallo de red o respuesta inválida, se usa texto fijo con `source:"fallback"`. La IA aporta una segunda opinión, pero no decide puntuaciones, merges ni resultados de producción. Para activar las rutas IA hay que configurar `OPENROUTER_API_KEY` como secreto y desplegar el Worker actualizado.
+La integración ofrece `/review` y `/postmortem` para CazaBugs y Deploy, y `/assignment` y `/retrospective` para Liderazgo de Sprint. Los tres modos se pueden alternar durante la sesión y comparten el perfil local; cambiar de misión no reinicia ni mezcla sus motores. El Worker de producción consulta OpenRouter con `meta-llama/llama-3.3-70b-instruct`, reintenta una vez si la respuesta falla y valida localmente cada respuesta antes de devolverla. La UI envía solo tests visibles a `/review` y solo tests ocultos fallidos confirmados por el motor a `/postmortem`; los clientes validan los esquemas y que las líneas citadas existan en el código de la variante revisada. En Deploy, el motor conserva el ID real de cada implementación: el barajado de las etiquetas A/B/C solo cambia cómo se presentan al jugador. Las rutas de Sprint reciben perfiles y resultados ficticios del escenario, validan asignaciones únicas y solo admiten factores calculados por el motor. Ante clave ausente, fallo de red o respuesta inválida, se usa texto fijo con `source:"fallback"`. La IA aporta una segunda opinión, pero no decide puntuaciones, merges ni resultados de producción.
 
 | Herramienta o modelo | Para qué se prevé usar | Dónde corre |
 |---|---|---|
@@ -91,7 +98,7 @@ La progresión de rol y la confianza del equipo también son deterministas: se d
 - **Interfaz:** el modo de pantalla completa es el predeterminado; se puede cambiar en cualquier momento a ventanas flotantes desde la barra inferior. En pantallas pequeñas, las misiones ocupan el espacio disponible para mantener legibles los controles.
 - **Inicio de sesión:** el primer correo llega sin abrir una ventana automáticamente; el escritorio permite abrirlo cuando la persona lo decida. El perfil está primero en la lista de accesos.
 - **Reloj y confianza:** el reloj acelerado y los plazos del ticket son señales de urgencia, no bloqueos. La confianza representa solo esta sesión de práctica; no mide desempeño profesional real.
-- **Privacidad y seguridad:** no se solicitan datos personales; las claves no se incluyen en el repositorio ni en el navegador. Los tickets usan datos de prueba y fragmentos de código preparados por el equipo. El Worker es público: CORS restringe orígenes de navegador, pero no autentica clientes ni evita solicitudes directas; añadir límites de uso antes de difundirlo ampliamente.
+- **Privacidad y seguridad:** se solicita un nombre o apodo para mostrar durante la sesión; se mantiene en memoria del navegador y no se envía al Worker. Las claves no se incluyen en el repositorio ni en el navegador. Los tickets usan datos de prueba y fragmentos de código preparados por el equipo. El Worker es público: CORS restringe orígenes de navegador, pero no autentica clientes ni evita solicitudes directas; añadir límites de uso antes de difundirlo ampliamente.
 - **Alcance del simulador:** el sprint usa tres perfiles ficticios, tres tareas y fórmulas deterministas explícitas. El resultado orienta una conversación de equipo; no reemplaza estimaciones ni decisiones profesionales reales.
 - **Siguiente paso para un piloto:** ampliar tickets y escenarios, medir el uso/costo real y evaluar cuentas de usuario solo si hacen falta.
 - **Usuarios potenciales:** universidades, bootcamps y equipos que acompañan a desarrolladores junior.
@@ -105,7 +112,7 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 | HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | CazaBugs con PR/diff, chat fijo, correo de cierre, confianza y progresión de roles; Deploy, Liderazgo de Sprint, panel de turno, perfil primero en accesos, correo no autoabierto, vistas a pantalla completa o ventanas flotantes, navegación libre y perfil compartido |
 | Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
 | Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
-| Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker para A y B; el workflow de GitHub Actions publica el juego desde `main` |
+| Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Cloudflare Worker para la API de IA; GitHub Pages para la aplicación estática |
 | OpenRouter y Meta Llama 3.3 70B Instruct | API de modelos; revisar términos, precios y límites vigentes | Rutas de revisión, post-mortem, sugerencia y retrospectiva; clave solo en secreto del Worker |
 | Imagen de encabezado ConstruThon | Recurso alojado en `AECODE-ConstruThon/correo-assets`; licencia/permiso por verificar | Pendiente |
 | Código de DevQuest | MIT; ver [LICENSE](./LICENSE) | Elegida; completar titular de copyright |
@@ -122,4 +129,4 @@ Los nombres se añadirán cuando el equipo confirme cómo presentarlos.
 
 ## Demo
 
-Todavía no hay demo ni video. Si se graba un video para la entrega, se añadirá aquí.
+La demo interactiva está publicada en [GitHub Pages](https://juanda2312.github.io/ct-082-synnous/). Todavía no hay video; si se graba uno para la entrega, se añadirá aquí.
