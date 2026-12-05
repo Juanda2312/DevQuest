@@ -6,9 +6,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}:focus
 .desk:before{content:"";position:absolute;inset:0;background:linear-gradient(#ffffff08 1px,transparent 1px) 0 0/48px 48px,linear-gradient(90deg,#ffffff08 1px,transparent 1px) 0 0/48px 48px;animation:pan 40s linear infinite}
 @keyframes pan{to{background-position:48px 48px}}
 .icons{position:absolute;left:18px;top:18px;display:grid;gap:14px}
-.ic{width:84px;text-align:center;border-radius:12px;padding:8px 2px;transition:.15s;position:relative}
+.ic{width:100px;text-align:center;border-radius:12px;padding:8px 2px;transition:.15s;position:relative}
 .ic:hover,.ic:focus-visible{background:#ffffff14}.ic i{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 4px;border-radius:14px;font-style:normal;font-size:26px;background:linear-gradient(145deg,var(--vio),#4f8cff);box-shadow:0 8px 20px #0007}
-.ic.off{opacity:.45}.ic span{font-size:13px;text-shadow:0 1px 4px #000}
+.ic.off{opacity:.45}.ic span{display:block;font-size:12px;line-height:1.2;text-shadow:0 1px 4px #000}
 .dot{position:absolute;top:2px;right:12px;min-width:20px;height:20px;border-radius:99px;background:var(--bad);font-size:12px;display:grid;place-items:center;animation:pop 1.4s infinite}
 @keyframes pop{50%{transform:scale(1.18)}}
 .win{position:absolute;display:flex;flex-direction:column;max-height:calc(100% - 20px);border-radius:14px;background:#10152bfc;border:1px solid var(--line);box-shadow:0 24px 60px #000a;overflow:hidden;animation:open .22s cubic-bezier(.2,.9,.3,1.2)}
@@ -48,7 +48,7 @@ time{font-size:13px;color:var(--mut);min-width:44px;text-align:right}
 .inc>div{width:min(540px,92vw);text-align:center;animation:sk .5s infinite}@keyframes sk{25%{transform:translate(-3px,2px)}75%{transform:translate(3px,-2px)}}
 .inc h2{font-size:clamp(28px,6vw,46px);letter-spacing:-.03em;color:var(--bad)}.inc b{color:var(--bad)}
 .toast{position:fixed;right:18px;bottom:60px;z-index:998;background:var(--panel);border:1px solid var(--amber);padding:10px 16px;border-radius:12px;animation:open .3s}
-@media(max-width:700px){.win{inset:8px 8px 54px!important;width:auto!important;max-height:none}.icons{grid-auto-flow:column;grid-template-columns:repeat(4,1fr);right:8px}.mail{grid-template-columns:1fr}.mail aside{border:0;border-bottom:1px solid var(--line)}}
+@media(max-width:700px){.win{inset:8px 8px 54px!important;width:auto!important;max-height:none}.icons{grid-auto-flow:column;grid-template-columns:repeat(4,1fr);right:8px}.ic{width:auto}.mode-shortcuts{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}.mail{grid-template-columns:1fr}.mail aside{border:0;border-bottom:1px solid var(--line)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* ---- Pantalla de inicio ---- */
@@ -98,6 +98,11 @@ time{font-size:13px;color:var(--mut);min-width:44px;text-align:right}
 .pips{display:flex;gap:8px;justify-content:center;margin:12px 0}
 .pip{width:44px;height:8px;border-radius:9px;background:#ffffff1f}.pip.d{background:var(--ok)}.pip.n{background:var(--amber);animation:pop 1.4s infinite}
 .hero .grid{margin:12px 0}.hero .grid b{font-size:22px}.hero .grid .card{padding:8px 6px;font-size:12px;color:var(--mut)}
+.mode-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px;margin-top:8px}
+.mode-shortcut{min-width:0;padding:8px 6px;font-size:12px;line-height:1.2}
+.mode-next{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.mode-next>p{font-size:13px;color:var(--mut)}
+.mode-next>p b{color:var(--fg)}
 /* ---- Revisor ---- */
 .steps{display:flex;gap:4px;margin:0 0 10px;font-size:12px}
 .steps span{flex:1;text-align:center;padding:5px 2px;border-radius:99px;background:#ffffff0f;color:var(--mut)}

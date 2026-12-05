@@ -10,6 +10,11 @@ import { requestReview, requestPostmortem, requestAssignmentSuggestion, requestS
 const CFG = { incidentMs: 3500, deployIncidentMs: 10000, nextMailMs: 2200 };
 const TAGS = { borde: 'Borde', seguridad: 'Seguridad', rendimiento: 'Rendimiento', logica: 'Lógica', estilo: 'Estilo' };
 const MAX_MARKS = 3;
+const GAME_MODES = [
+  { id: 'mail', label: 'Modo A · CazaBugs' },
+  { id: 'deploy', label: 'Modo C · Deploy' },
+  { id: 'sprint', label: 'Modo B · Sprint' }
+];
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const hl = s => esc(s).replace(/\b(function|return|const|let|if|throw|new|for|of)\b/g, '<span class="k">$1</span>').replace(/\b(\d+)\b/g, '<span class="n">$1</span>');
@@ -62,6 +67,14 @@ function finishDeployDelay() {
   deployTimerResolve = null;
   resolve?.();
 }
+function modeButtons(exclude = null) {
+  return GAME_MODES.filter(mode => mode.id !== exclude)
+    .map(mode => `<button class="btn mode-shortcut" data-ic="${mode.id}">${mode.label}</button>`).join('');
+}
+function modeNextSteps(current) {
+  return `<div class="mode-next"><p><b>¿Qué sigue?</b> Tu perfil conserva el progreso de todos los modos; puedes continuar con cualquiera.</p>
+    <div class="mode-shortcuts">${modeButtons(current)}</div></div>`;
+}
 
 /* ---------- Centro del escritorio ---------- */
 function hero() {
@@ -76,12 +89,14 @@ function hero() {
   <p>${msg}</p>
   <div class="pips" aria-label="${done} de ${total} PR revisados">${TICKETS.map((_, i) => `<i class="pip ${i < done ? 'd' : i === done && !finished ? 'n' : ''}"></i>`).join('')}</div>
   <div class="grid"><div class="card"><b>${done}/${total}</b>PR revisados</div><div class="card"><b>${pts}</b>Puntos</div><div class="card"><b>${inc}</b>Incidentes</div></div>
-  <div class="row">${finished ? '<button class="btn m" data-a="perfil">Ver mi perfil</button>' : '<button class="btn m" data-ic="mail">✉ Abrir correo</button>'}</div>`;
+  <div class="row">${finished ? '<button class="btn m" data-a="perfil">Ver mi perfil</button>' : '<button class="btn m" data-ic="mail">✉ Abrir correo</button>'}</div>
+  <p class="hint">Elige otra misión cuando quieras; tu perfil es compartido.</p>
+  <div class="mode-shortcuts">${modeButtons()}</div>`;
 }
 
 /* ---------- Escritorio ---------- */
 function icons() {
-  const list = [['mail', '✉', 'Correo'], ['perfil', '▥', 'Mi perfil'], ['deploy', '↥', 'Deploy'], ['sprint', '▦', 'Liderazgo de Sprint']];
+  const list = [['mail', '✉', 'Modo A · CazaBugs'], ['perfil', '▥', 'Mi perfil'], ['deploy', '↥', 'Modo C · Deploy'], ['sprint', '▦', 'Modo B · Sprint']];
   const unread = inbox.filter(m => m.status === 'nuevo').length;
   $('#icons').innerHTML = list.map(([id, g, n]) => `<button class="ic" data-ic="${id}"><i>${g}</i><span>${n}</span>${id === 'mail' && unread ? `<em class="dot" style="font-style:normal">${unread}</em>` : ''}</button>`).join('');
 }
@@ -136,6 +151,7 @@ function sprintPlanningHtml() {
       <div class="row"><button class="btn m" data-a="sprintApply">Aplicar sugerencia</button><button class="btn" data-a="sprintIgnore">Ignorar y continuar</button></div></div>`
       : `<div class="row"><button class="btn" data-a="sprintSuggest" ${B.cargando ? 'disabled' : ''}>${B.cargando ? 'Consultando…' : 'Pedir sugerencia a la IA'}</button></div>`}
     <div class="card"><b>Cómo se calcula</b><p class="hint">Capacidad efectiva = 1 − 0.5 × carga. Días = horas ÷ ajuste de habilidades ÷ capacidad ÷ ritmo base. El motor marca riesgo de bug si el nivel está bajo la dificultad o si una tarea difícil se asigna a alguien con dependencia alta de IA. Puntos por tarea: +3 si termina a tiempo, +1 si termina tarde, +0 si no termina; +1 sin bug o −2 con bug; se resta el estrés estimado. El motor calcula las seis combinaciones posibles para mostrar la mejor puntuación de referencia.</p></div>
+    ${modeNextSteps('sprint')}
     <div class="row"><button class="btn m" data-a="sprintRun" ${assignedCount !== scenario.tareas.length ? 'disabled' : ''}>Simular sprint (${assignedCount}/${scenario.tareas.length})</button></div>`;
 }
 function sprintSimulationHtml() {
@@ -189,6 +205,7 @@ function sprintResultsHtml() {
       return `<div class="card"><b>${esc(task.titulo)} · evidencia del motor</b><p>Habilidades: ${esc(ratios)}. Carga: ${Math.round(developer.carga * 100)}%. Nivel: ${developer.nivel}/5 frente a dificultad ${task.dificultad}/5.</p>
       <p class="hint">${result.factores.length ? result.factores.map(factor => esc(factor.descripcion)).join(' ') : 'No se registraron factores de riesgo para esta tarea.'}</p></div>`;
     }).join('')}</div>
+    ${modeNextSteps('sprint')}
     <div class="row"><button class="btn m" data-a="perfil">Ver mi perfil</button><button class="btn" data-a="sprintRestart">Nuevo sprint</button></div>`;
 }
 function renderSprint(create = false) {
@@ -323,11 +340,12 @@ function mail(keep) {
   if (keep && !wins.mail) return;
   const it = inbox[mailSel], t = it?.t;
   const list = inbox.map((m, i) => `<div class="mi ${i === mailSel ? 'on' : ''}" data-mail="${i}"><b>[URGENTE] ${esc(m.t.titulo)}</b><small>Marta · Producto</small>${chip(m.status)}</div>`).join('') || '<p class="hint">Sin correos todavía…</p>';
-  const body = !t ? '<article><p class="hint">Tu bandeja está vacía. Pronto llegará un PR.</p></article>' : `<article><small class="hint">De: marta@tienda.dev · Para: ${esc(user)}</small><h3>[URGENTE] Revisar PR: ${esc(t.titulo)}</h3>
+  const body = !t ? `<article><p class="hint">Tu bandeja está vacía. Pronto llegará un PR.</p>${modeNextSteps('mail')}</article>` : `<article><small class="hint">De: marta@tienda.dev · Para: ${esc(user)}</small><h3>[URGENTE] Revisar PR: ${esc(t.titulo)}</h3>
   <div class="meta"><span class="pill w">Deadline: ${esc(t.deadline)}</span><span class="pill">Valor: ${esc(t.valor_negocio)}</span>${it.status === 'nuevo' ? patron() : ''}</div>
   <p>${esc(t.enunciado)}</p>
   ${it.status === 'nuevo' ? `<p class="hint">Alguien del equipo abrió un PR con el arreglo. Los tests visibles pasan. Revísalo y decide si se aprueba. Ojo: algunos PR vienen limpios.</p><div class="row"><button class="btn m" data-a="open" data-i="${mailSel}">Abrir PR en el revisor</button></div>`
-    : `<p class="hint">${it.status === 'aprobado' ? '✓ Aprobaste este PR.' : '✎ Pediste cambios en este PR.'} Ya está cerrado.</p>${hist.length === TICKETS.length ? '<div class="row"><button class="btn m" data-a="perfil">Ver mi perfil</button></div>' : ''}`}</article>`;
+    : `<p class="hint">${it.status === 'aprobado' ? '✓ Aprobaste este PR.' : '✎ Pediste cambios en este PR.'} Ya está cerrado.</p>${hist.length === TICKETS.length ? '<div class="row"><button class="btn m" data-a="perfil">Ver mi perfil</button></div>' : ''}`}
+    ${modeNextSteps('mail')}</article>`;
   win('mail', 'Correo', '✉', `<div class="mail"><aside>${list}</aside>${body}</div>`, 660, !!keep);
 }
 
@@ -461,7 +479,8 @@ async function result(approve, bug, hidden) {
   ${S.adopted.length ? `<div class="card"><b>Adoptaste ${S.adopted.length} marca${S.adopted.length > 1 ? 's' : ''} de la IA</b><p class="hint">${S.adopted.filter(a => a.helped).length ? 'Te ayudó: apuntaba a la línea real del bug.' : 'No te ayudó: esa línea no tenía el problema.'}</p></div>` : ''}
   <div class="card"><b>${quien}</b><div id="pm" class="hint">${hidden.failed.length ? 'El revisor está redactando el post-mortem…' : 'Todos los tests ocultos pasan: el PR estaba limpio.'}</div><button class="btn" data-a="ev">Ver evidencia</button>
   <div class="ev" id="ev">${hidden.passed.map(t => `<div class="p"><span>${esc(call(T, t.entrada))}</span><span>✓</span></div>`).join('')}${hidden.failed.map(t => `<div class="f"><span>${esc(call(T, t.entrada))}</span><span>esperado ${esc(fmt(t.esperado))}, obtuvo ${esc(fmt(t.obtenido))} ✗</span></div>`).join('')}</div></div>
-  <div class="row"><button class="btn m" data-ic="mail">✉ Ir al correo</button><button class="btn" data-a="perfil">Ver mi perfil</button></div>`;
+  <div class="row"><button class="btn m" data-ic="mail">✉ Ir al correo</button><button class="btn" data-a="perfil">Ver mi perfil</button></div>
+  ${modeNextSteps('mail')}`;
   refresh();
   scheduleNext();
   if (hidden.failed.length) {
@@ -508,6 +527,7 @@ function renderDeployBriefing() {
   deployWindow(`<p class="eyebrow">TICKET ${D.index + 1} DE ${deployQueue.length}</p>
     <h3>${esc(t.titulo)}</h3><div class="meta"><span class="pill w">Deadline: ${esc(t.deadline)}</span><span class="pill">Valor: ${esc(t.valor_negocio)}</span></div>
     <p>${esc(t.enunciado)}</p><p class="hint">Elige una implementación preparada, revisa la opinión de IA y decide si haces merge o corriges. Los tests ocultos determinan qué ocurre en producción.</p>
+    ${modeNextSteps('deploy')}
     ${deployVariantReference()}
     <div class="row"><button class="btn m" data-a="deployVariants">Ver variantes</button></div>`);
 }
@@ -610,7 +630,8 @@ function renderDeployResult() {
     <div class="card"><b>${result.followed ? 'Seguiste la recomendación de la IA' : 'Decidiste por tu propio criterio'}</b>
       <button class="btn" data-a="deployEvidence">Ver evidencia de tests ocultos</button><div class="ev" id="deployEv">${evidence}</div></div>
     <div class="card"><b>Post-mortem</b><div id="deployPm">${postmortem}</div></div>${deployVariantReference()}
-    <div class="row"><button class="btn m" data-a="deployNext" ${result.postmortem ? '' : 'disabled'}>${nextLabel}</button></div>`);
+    <div class="row"><button class="btn m" data-a="deployNext" ${result.postmortem ? '' : 'disabled'}>${nextLabel}</button></div>
+    ${modeNextSteps('deploy')}`);
 }
 async function mergeDeploy() {
   const session = D;
@@ -661,7 +682,8 @@ function nextDeployTicket() {
 }
 function renderDeployDone() {
   deployWindow(`<div class="verdict good"><h3>Terminaste Deploy</h3><p>Completaste todos los tickets. Revisa tu perfil para ver las decisiones y correcciones de esta sesión.</p></div>
-    <div class="row"><button class="btn m" data-a="perfil">Ver mi perfil</button></div>`);
+    <div class="row"><button class="btn m" data-a="perfil">Ver mi perfil</button></div>
+    ${modeNextSteps('deploy')}`);
 }
 
 /* ---------- Perfil ---------- */
