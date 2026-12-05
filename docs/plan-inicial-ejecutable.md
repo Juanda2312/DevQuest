@@ -88,13 +88,13 @@ El ejecutor es un registro cerrado de funciones escritas por el equipo (por ejem
 **IA/infra — `js/ai/*` y `worker/*`**
 
 ```js
-requestReview(input: ReviewRequest): Promise<{ data: ReviewResponse, source: "worker" | "fallback" }>
-requestPostmortem(input: PostmortemRequest): Promise<{ data: PostmortemResponse, source: "worker" | "fallback" }>
+requestReview(input: ReviewRequest, options: { ticket: Ticket }): Promise<{ data: ReviewResponse, source: "worker" | "fallback" }>
+requestPostmortem(input: PostmortemRequest, options: { ticket: Ticket }): Promise<{ data: PostmortemResponse, source: "worker" | "fallback" }>
 validateReview(value: unknown, lineCount: number): ReviewResponse
 validatePostmortem(value: unknown, failedTests: TestResult[]): PostmortemResponse
 ```
 
-La capa IA arma la entrada solo con tests visibles y contexto permitido. Ante error HTTP, JSON inválido o validación fallida, usa el respaldo del ticket y devuelve `source:"fallback"` para que la UI muestre el aviso. La firma de `validateReview`/`validatePostmortem` lanza un error descriptivo si la respuesta no cumple; el llamador captura únicamente ese error de validación y activa el respaldo.
+La capa IA arma la entrada solo con tests visibles y contexto permitido; `options.ticket` es local y nunca se envía al Worker. La URL del Worker se configura en `globalThis.DEVQUEST_WORKER_URL`. Ante error HTTP, JSON inválido o validación fallida, usa el respaldo del ticket y devuelve `source:"fallback"` para que la UI muestre el aviso. La firma de `validateReview`/`validatePostmortem` lanza un error descriptivo si la respuesta no cumple; el llamador captura únicamente ese error de validación y activa el respaldo.
 
 **Estado compartido mínimo:** `Profile = { events: ProfileEvent[] }`; eventos discriminados `line_marked`, `ai_mark_adopted`, `decision_a`, `variant_selected`, `decision_c`, `incident`, `correction`. Mantener el estado en memoria durante la sesión y que Reiniciar lo borre. El perfil calcula métricas; no se envía al Worker salvo el contexto mínimo requerido para un post-mortem C.
 
