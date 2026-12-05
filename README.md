@@ -4,24 +4,19 @@
 
 > **ConstruThon 2026** · Equipo de 3 personas · Simulador para entrenar el criterio de revisión de código.
 
+**Juego:** [Abrir DevQuest](https://juanda2312.github.io/ct-082-synnous/) · **Video:** [Ver presentación](https://youtu.be/e9owaOAJjOc)
+
+1. Abre el juego; no necesitas crear una cuenta.
+2. Escribe un nombre o apodo para esta sesión local.
+3. Prueba CazaBugs, Deploy o Liderazgo de Sprint y contrasta cada recomendación con la evidencia.
+
 **Estado:** La demo está publicada en [GitHub Pages](https://juanda2312.github.io/ct-082-synnous/). CazaBugs, Deploy y Liderazgo de Sprint están conectados a sus motores; el Worker de producción ofrece las rutas de IA mediante OpenRouter.
-
-## Antes de entregar
-
-- [x] Completar los ciclos principales de CazaBugs y Deploy sin errores.
-- [x] Publicar la demo; no requiere cuenta y pide un nombre o apodo para la sesión.
-- [x] Probar la demo en incógnito y en móvil.
-- [x] Agregar la cuenta de AECODE como miembro del repositorio.
-- [x] Revisar el repositorio y su historial para confirmar que no haya claves, contraseñas ni datos personales.
-- [x] Declarar el modelo de IA y las herramientas utilizadas en las secciones 3 y 5.
-- [x] Documentar que la imagen del encabezado viene en la plantilla del repositorio de ConstruThon y completar el titular en `LICENSE`.
-- [ ] Completar una prueba con una persona externa y enviar el formulario oficial.
 
 ## 1. Problema e impacto — criterio A
 
-**Problema:** quienes empiezan a programar, y quienes usan IA, aprueban código sin criterio. DevQuest entrena esa decisión y muestra su consecuencia.
+**Problema:** quienes están por entrar al mundo laboral saben la teoría, pero casi no han practicado decidir con consecuencias reales: aprobar, entregar, priorizar. Y hoy la IA los empuja a aceptar sin verificar. DevQuest les deja practicar esas decisiones en un puesto simulado y ver qué pasa después.
 
-**Para quién:** estudiantes de programación, bootcamps, universidades y equipos que incorporan desarrolladores junior.
+**Para quién:** estudiantes y personas egresadas que se preparan para trabajar en desarrollo de software, además de universidades y bootcamps que las acompañan.
 
 **Qué cambia:** la persona puede recorrer CazaBugs, Deploy o Liderazgo de Sprint en el orden que prefiera. El turno reúne las misiones y su progreso en un panel; el perfil aparece primero en los accesos del escritorio, las actividades se abren a pantalla completa por defecto y se puede alternar a ventanas flotantes. La progresión de Junior a Semi-senior y Tech Lead representa la confianza ganada en esta sesión, sin bloquear modos ni sustituir el criterio profesional. Cada resultado muestra evidencia; la decisión final sigue siendo de quien juega.
 
@@ -78,12 +73,13 @@ La planificación de archivos, contratos, horarios y verificación está en [doc
 
 ## 3. Uso de IA — criterio C
 
-La integración ofrece `/review` y `/postmortem` para CazaBugs y Deploy, y `/assignment` y `/retrospective` para Liderazgo de Sprint. Los tres modos se pueden alternar durante la sesión y comparten el perfil local; cambiar de misión no reinicia ni mezcla sus motores. El Worker de producción consulta OpenRouter con `meta-llama/llama-3.3-70b-instruct`, reintenta una vez si la respuesta falla y valida localmente cada respuesta antes de devolverla. La UI envía solo tests visibles a `/review` y solo tests ocultos fallidos confirmados por el motor a `/postmortem`; los clientes validan los esquemas y que las líneas citadas existan en el código de la variante revisada. En Deploy, el motor conserva el ID real de cada implementación: el barajado de las etiquetas A/B/C solo cambia cómo se presentan al jugador. Las rutas de Sprint reciben perfiles y resultados ficticios del escenario, validan asignaciones únicas y solo admiten factores calculados por el motor. Ante clave ausente, fallo de red o respuesta inválida, se usa texto fijo con `source:"fallback"`. La IA aporta una segunda opinión, pero no decide puntuaciones, merges ni resultados de producción.
+La integración ofrece `/review` y `/postmortem` para CazaBugs y Deploy, y `/assignment` y `/retrospective` para Liderazgo de Sprint. Los tres modos se pueden alternar durante la sesión y comparten el perfil local; cambiar de misión no reinicia ni mezcla sus motores. El Worker consulta OpenRouter con `meta-llama/llama-3.3-70b-instruct`, reintenta una vez si la respuesta falla y valida localmente cada respuesta antes de devolverla. La UI envía solo tests visibles a `/review` y solo tests ocultos fallidos confirmados por el motor a `/postmortem`; los clientes validan los esquemas y que las líneas citadas existan en el código de la variante revisada. En Deploy, el motor conserva el ID real de cada implementación: el barajado de las etiquetas A/B/C solo cambia cómo se presentan al jugador. Las rutas de Sprint reciben perfiles y resultados ficticios del escenario, validan asignaciones únicas y solo admiten factores calculados por el motor. Ante clave ausente, fallo de red o respuesta inválida, se usa texto fijo con `source:"fallback"`. La IA aporta una segunda opinión, pero no decide puntuaciones, merges ni resultados de producción.
 
-| Herramienta o modelo | Para qué se prevé usar | Dónde corre |
+| Herramienta o modelo | Para qué se usa | Dónde corre |
 |---|---|---|
-| OpenRouter (`meta-llama/llama-3.3-70b-instruct`) | Revisión de PR, post-mortem, sugerencia de asignación y retrospectiva, con salida JSON validada | API compatible con OpenAI llamada desde Cloudflare Worker; `OPENROUTER_API_KEY` solo como secreto |
+| OpenRouter (`meta-llama/llama-3.3-70b-instruct`) | Revisa PR, redacta post-mortems y propone asignaciones y retrospectivas en JSON validado | API compatible con OpenAI llamada desde Cloudflare Worker; `OPENROUTER_API_KEY` solo como secreto |
 | Motor determinista de DevQuest | Ejecutar tests, puntuar marcas, simular duración/riesgo/carga del sprint y registrar eventos de perfil | JavaScript en módulos ES; usa implementaciones y escenarios estáticos y nunca ejecuta código de tickets |
+| GitHub Copilot (Copilot SDK en VS Code) | Apoya la escritura, revisión y prueba de código y documentación durante el desarrollo | Entorno de desarrollo; no se ejecuta en la demo |
 
 El jugador conserva la decisión final; la puntuación, el resultado de producción y el incidente siguen determinados por el motor, no por el modelo de IA. El panel del turno y su vista de métricas presentan el progreso de los tres modos sin cambiar las decisiones ni los resultados de los motores.
 
@@ -91,14 +87,14 @@ La progresión de rol y la confianza del equipo también son deterministas: se d
 
 ## 4. Viabilidad — criterio D
 
-- **Costo previsto para la demo:** Pages y Workers tienen sus propios planes y límites; OpenRouter puede cobrar según modelo, tokens y saldo disponible. Revisar precios y cuotas vigentes antes de usarlo; no se garantiza costo cero.
+- **Costo de IA estimado:** una sesión completa (4 PR de CazaBugs, 4 de Deploy y Sprint) genera aproximadamente 12–17 solicitudes según los post-mortems y si se pide sugerencia de sprint. Los prompts de prueba rondan 5–6 mil tokens de entrada; el Worker limita la salida a 500 tokens por solicitud. Con las tarifas publicadas para [Llama 3.3 70B Instruct en OpenRouter](https://openrouter.ai/meta-llama/llama-3.3-70b-instruct) al 5 de diciembre de 2026 (USD 0,59/M tokens de entrada y USD 0,79/M de salida), el techo estimado es de alrededor de **USD 0,011 por sesión completa sin reintentos**; el uso típico debería ser menor. Un saldo de USD 5 cubriría aproximadamente **450 sesiones completas** bajo ese techo. Precios, disponibilidad y límites pueden cambiar; verificar antes de la demo.
 - **Límites:** cantidad de solicitudes y tokens, disponibilidad del proveedor y cobertura limitada de tickets. Hay timeout y un reintento acotado; si OpenRouter falla, se conserva el flujo con texto de respaldo.
 - **Simulación:** Deploy aleatoriza las etiquetas A/B/C en cada ticket y sesión, mantiene el código de las tres opciones disponible para comparar y muestra un incidente después de 10 segundos (o antes si se salta la espera); ajustar `deployIncidentMs` en `js/ui/app.js` para cambiar el plazo.
 - **Recorrido entre modos:** las misiones se pueden iniciar o alternar sin orden obligatorio; el perfil conserva el progreso mientras no se reinicie la sesión.
 - **Interfaz:** el modo de pantalla completa es el predeterminado; se puede cambiar en cualquier momento a ventanas flotantes desde la barra inferior. En pantallas pequeñas, las misiones ocupan el espacio disponible para mantener legibles los controles.
 - **Inicio de sesión:** el primer correo llega sin abrir una ventana automáticamente; el escritorio permite abrirlo cuando la persona lo decida. El perfil está primero en la lista de accesos.
 - **Reloj y confianza:** el reloj acelerado y los plazos del ticket son señales de urgencia, no bloqueos. La confianza representa solo esta sesión de práctica; no mide desempeño profesional real.
-- **Privacidad y seguridad:** se solicita un nombre o apodo para mostrar durante la sesión; se mantiene en memoria del navegador y no se envía al Worker. Las claves no se incluyen en el repositorio ni en el navegador. Los tickets usan datos de prueba y fragmentos de código preparados por el equipo. El Worker es público: CORS restringe orígenes de navegador, pero no autentica clientes ni evita solicitudes directas; añadir límites de uso antes de difundirlo ampliamente.
+- **Privacidad y seguridad:** se solicita un nombre o apodo para mostrar durante la sesión; se mantiene en memoria del navegador y no se envía al Worker. Las claves no se incluyen en el repositorio ni en el navegador. Los tickets usan datos de prueba y fragmentos de código preparados por el equipo.
 - **Alcance del simulador:** el sprint usa tres perfiles ficticios, tres tareas y fórmulas deterministas explícitas. El resultado orienta una conversación de equipo; no reemplaza estimaciones ni decisiones profesionales reales.
 - **Siguiente paso para un piloto:** ampliar tickets y escenarios, medir el uso/costo real y evaluar cuentas de usuario solo si hacen falta.
 - **Usuarios potenciales:** universidades, bootcamps y equipos que acompañan a desarrolladores junior.
@@ -117,17 +113,17 @@ El código del proyecto se publica bajo MIT; el titular de copyright está indic
 | Imagen de encabezado ConstruThon | `encabezado-construthon.jpg`, incluida en la plantilla de repositorio proporcionada para ConstruThon; no se indica una licencia individual | Recurso suministrado con la plantilla |
 | Código de DevQuest | MIT; ver [LICENSE](./LICENSE) | Elegida; titular indicado |
 
+## Hoja de ruta
+
+- Incorporar escenarios por sector, empezando por arquitectura, ingeniería y construcción (AEC).
+- Preparar un informe de competencias y evidencias para docentes.
+- Explorar la edición de una línea con ejecución aislada y segura.
+- Añadir límites de solicitudes por IP y caché por ticket en el Worker.
+
 ## Equipo
 
-| Integrante | Responsabilidad prevista |
+| Integrante | Responsabilidad |
 |---|---|
-| José Manuel Bedoya | UI y flujo de juego |
-| Juan David Tapiero | Motor, tickets y tests |
-| Santiago Torres | Worker, IA y despliegue |
-
-Los nombres se añadirán cuando el equipo confirme cómo presentarlos.
-
-## Demo
-
-- **Juego (GitHub Pages):** [juanda2312.github.io/ct-082-synnous](https://juanda2312.github.io/ct-082-synnous/)
-- **Video de presentación (menos de 3 min):** [youtu.be/e9owaOAJjOc](https://youtu.be/e9owaOAJjOc)
+| Integrante 1 | UI y flujo de juego |
+| Integrante 2 | Motor, tickets y tests |
+| Integrante 3 | Worker, IA y despliegue |
