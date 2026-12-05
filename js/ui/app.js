@@ -155,12 +155,23 @@ function mark(tag) {
 }
 
 async function review() {
-  const w = wins.rev.el; $('#aibtn', w).disabled = true; setPhase('ia');
+  const session = S, ticket = T, reviewWindow = wins.rev;
+  const w = reviewWindow.el;
+  $('#aibtn', w).disabled = true; setPhase('ia');
   $('#sheet', w).classList.remove('open'); S.sel = null;
   $('#ai', w).innerHTML = '<div class="card">La IA está revisando el PR…</div>';
-  const { data, source } = await requestReview({ mode: 'A', ticket_id: T.id, variant_id: 'A', enunciado: T.enunciado, codigo: T.codigo, tests_visibles: visibles(), ticket: T }, { ticket: T });
-  if (!wins.rev || S?.i === undefined) return;
-  S.ai = { ...data, source }; S.m0 = { ...S.marks };
+  const visibleTests = visibles();
+  const { data, source } = await requestReview({
+    mode: 'A',
+    ticket_id: ticket.id,
+    variant_id: 'A',
+    enunciado: ticket.enunciado,
+    codigo: ticket.codigo,
+    tests_visibles: visibleTests,
+    ticket
+  }, { ticket });
+  if (S !== session || wins.rev !== reviewWindow || !w.isConnected) return;
+  session.ai = { ...data, source }; session.m0 = { ...session.marks };
   $('#aiRow', w).remove(); setPhase('ajuste');
   $('#help', w).textContent = 'Compara tu revisión con la de la IA. Puedes ajustar tus marcas una sola vez y luego confirmas.';
   paint(); $('.adj', wins.rev.el)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
