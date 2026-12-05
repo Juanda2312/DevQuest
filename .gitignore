@@ -5,6 +5,7 @@
 .dev.vars
 .dev.vars.*
 !worker/.dev.vars.example
+.wrangler/
 *.pem
 *.key
 secrets/
