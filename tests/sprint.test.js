@@ -69,14 +69,23 @@ test("timeline progress is bounded and completion follows estimated work days", 
   assert.throws(() => sprintDay(scenario, result, 0), /fuera/);
 });
 
-test("profile aggregates sprint outcomes without mutating its previous state", () => {
+test("profile aggregates sprint points and outcomes without mutating its previous state", () => {
   const initial = createProfile();
-  const updated = recordEvent(initial, {
+  const firstSprint = recordEvent(initial, {
     type: "sprint_decision",
     asignaciones: 3,
     optimo: true,
     siguio_ia: true,
-    ia_ayudo: false
+    ia_ayudo: false,
+    puntos: 6.5
+  });
+  const updated = recordEvent(firstSprint, {
+    type: "sprint_decision",
+    asignaciones: 3,
+    optimo: false,
+    siguio_ia: false,
+    ia_ayudo: false,
+    puntos: 4.25
   });
 
   assert.deepEqual(initial.events, []);
@@ -92,8 +101,9 @@ test("profile aggregates sprint outcomes without mutating its previous state", (
     aciertos_ia_deploy: 0,
     incidentes: 0,
     correcciones: 0,
-    sprints: 1,
-    asignaciones_sprint: 3,
+    sprints: 2,
+    puntos_sprint: 10.75,
+    asignaciones_sprint: 6,
     sprints_optimos: 1,
     sugerencias_ia_seguidas: 1,
     sugerencias_ia_utiles: 0,
