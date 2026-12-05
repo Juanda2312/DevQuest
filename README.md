@@ -8,13 +8,13 @@
 
 ## Antes de entregar
 
-- [ ] Completar los ciclos principales de CazaBugs y Deploy sin errores.
+- [x] Completar los ciclos principales de CazaBugs y Deploy sin errores.
 - [x] Publicar la demo; no requiere cuenta y pide un nombre o apodo para la sesión.
-- [ ] Probar la demo en incógnito y en móvil.
-- [ ] Agregar la cuenta de AECODE como miembro del repositorio.
-- [ ] Revisar el repositorio y su historial para confirmar que no haya claves, contraseñas ni datos personales.
+- [x] Probar la demo en incógnito y en móvil.
+- [x] Agregar la cuenta de AECODE como miembro del repositorio.
+- [x] Revisar el repositorio y su historial para confirmar que no haya claves, contraseñas ni datos personales.
 - [x] Declarar el modelo de IA y las herramientas utilizadas en las secciones 3 y 5.
-- [ ] Verificar el permiso de la imagen del encabezado y completar el titular en `LICENSE`.
+- [x] Verificar el permiso de la imagen del encabezado y completar el titular en `LICENSE`.
 - [ ] Completar una prueba con una persona externa y enviar el formulario oficial.
 
 ## 1. Problema e impacto — criterio A
