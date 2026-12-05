@@ -3,7 +3,8 @@
 import { runTests } from '../engine/tests.js';
 import { scoreReview } from '../engine/scoring.js';
 import { createProfile, recordEvent, summarizeProfile } from '../engine/profile.js';
-import { requestReview, requestPostmortem } from '../ai/client.js';
+import { calculateSprint, findOptimalAssignment, sprintDay } from '../engine/sprint.js';
+import { requestReview, requestPostmortem, requestAssignmentSuggestion, requestSprintRetrospective } from '../ai/client.js';
 
 const CFG = { incidentMs: 3500, deployIncidentMs: 60000, nextMailMs: 2200 };
 const TAGS = { borde: 'Borde', seguridad: 'Seguridad', rendimiento: 'Rendimiento', logica: 'Lógica', estilo: 'Estilo' };
@@ -14,7 +15,8 @@ const hl = s => esc(s).replace(/\b(function|return|const|let|if|throw|new|for|of
 const fmt = v => v.tipo === 'error' ? 'error ' + v.nombre : v.tipo === 'array' ? JSON.stringify(v.valor) : String(v.valor);
 const call = (t, e) => `${t.funcion}(${e.map(a => JSON.stringify(a)).join(', ')})`;
 
-let TICKETS = [], T, S, D, profile, hist, inbox, queue, deployQueue = [], user = 'Dev', timer, deployTimer, wins = {}, z = 10, mailSel = 0;
+let TICKETS = [], T, S, D, profile, hist, sprintHist, inbox, queue, deployQueue = [], user = 'Dev', timer, deployTimer, sprintTimer, wins = {}, z = 10, mailSel = 0;
+let SPRINT_SCENARIO = null, B = null;
 
 /* ---------- Ventanas ---------- */
 function win(id, title, ico, html, w = 560, quiet = false) {
@@ -71,11 +73,224 @@ function hero() {
 
 /* ---------- Escritorio ---------- */
 function icons() {
-  const list = [['mail', '✉', 'Correo'], ['perfil', '▥', 'Mi perfil'], ['deploy', '↥', 'Deploy']];
+  const list = [['mail', '✉', 'Correo'], ['perfil', '▥', 'Mi perfil'], ['deploy', '↥', 'Deploy'], ['sprint', '▦', 'Liderazgo de Sprint']];
   const unread = inbox.filter(m => m.status === 'nuevo').length;
   $('#icons').innerHTML = list.map(([id, g, n]) => `<button class="ic" data-ic="${id}"><i>${g}</i><span>${n}</span>${id === 'mail' && unread ? `<em class="dot" style="font-style:normal">${unread}</em>` : ''}</button>`).join('');
 }
 const refresh = () => { icons(); hero(); if (wins.mail) mail(true); };
+
+/* ---------- Liderazgo de Sprint (Modo B) ---------- */
+function sprintAssignments() {
+  return SPRINT_SCENARIO.tareas
+    .filter(task => B.asignaciones[task.id])
+    .map(task => ({ tarea_id: task.id, desarrollador_id: B.asignaciones[task.id] }));
+}
+function sprintAssignmentInput() {
+  const scenario = SPRINT_SCENARIO;
+  return {
+    mode: 'B',
+    scenario_id: scenario.id,
+    dias_sprint: scenario.duracion_dias,
+    ritmo_base: scenario.ritmo_base,
+    umbral_bug: scenario.umbral_bug,
+    desarrolladores: scenario.desarrolladores.map(({ id, rol, nivel, carga, dependencia_ia, habilidades }) =>
+      ({ id, rol, nivel, carga, dependencia_ia, habilidades })),
+    tareas: scenario.tareas.map(({ id, titulo, descripcion, requisitos, horas, prioridad, deadline_dias, dificultad }) =>
+      ({ id, titulo, descripcion, requisitos, horas, prioridad, deadline_dias, dificultad }))
+  };
+}
+function sprintPlanningHtml() {
+  const scenario = SPRINT_SCENARIO;
+  const assignedCount = sprintAssignments().length;
+  const suggestion = B.sugerencia;
+  const assignedByOthers = taskId => new Set(Object.entries(B.asignaciones)
+    .filter(([id]) => id !== taskId).map(([, developerId]) => developerId));
+  return `<p class="eyebrow">MODO B · LIDERAZGO DE SPRINT</p>
+    <h2>${esc(scenario.titulo)}</h2><p>${esc(scenario.objetivo)}</p>
+    <div class="meta"><span class="pill">Duración: ${scenario.duracion_dias} días</span><span class="pill">Equipo: ${scenario.desarrolladores.length} personas</span><span class="pill w">Una persona por tarea</span></div>
+    <div class="card"><b>Briefing</b><p class="hint">La campaña y la revisión semanal compiten por capacidad. Asigna cada tarea según habilidades, carga, plazo y riesgo; la recomendación de IA es solo una hipótesis que puedes cambiar.</p></div>
+    <h3>Equipo</h3><div class="sprint-people">${scenario.desarrolladores.map(dev =>
+      `<div class="card"><b>${esc(dev.nombre)}</b><span class="sprint-role">${esc(dev.rol)}</span>
+      <div class="sprint-facts"><span>Nivel ${dev.nivel}/5</span><span>Carga ${Math.round(dev.carga * 100)}%</span><span>Dependencia IA: ${esc(dev.dependencia_ia)}</span></div>
+      <small>Habilidades: ${Object.entries(dev.habilidades).map(([skill, level]) => `${esc(skill)} ${level}/5`).join(' · ')}</small></div>`
+    ).join('')}</div>
+    <h3>Tareas del sprint</h3><div class="sprint-tasks">${scenario.tareas.map(task =>
+      `<article class="card sprint-task"><div><b>${esc(task.titulo)}</b><span class="pill ${task.prioridad === 'Crítica' || task.prioridad === 'Urgente' ? 'w' : ''}">${esc(task.prioridad)}</span></div>
+      <p class="hint">${esc(task.descripcion)}</p><small>Requisitos: ${Object.entries(task.requisitos).map(([skill, level]) => `${esc(skill)} ${level}/5`).join(' · ')} · ${task.horas} h · plazo ${task.deadline_dias} días · dificultad ${task.dificultad}/5</small>
+      <label class="sprint-select-label" for="sprint-${esc(task.id)}">Responsable</label>
+      <select class="sprint-select" id="sprint-${esc(task.id)}" data-sprint-task="${esc(task.id)}">
+      <option value="">Elegir persona…</option>${scenario.desarrolladores.map(dev =>
+        `<option value="${esc(dev.id)}" ${B.asignaciones[task.id] === dev.id ? 'selected' : ''} ${assignedByOthers(task.id).has(dev.id) ? 'disabled' : ''}>${esc(dev.nombre)}</option>`
+      ).join('')}</select></article>`
+    ).join('')}</div>
+    ${suggestion ? `<div class="card"><b>${B.sugerencia_source === 'worker' ? 'Sugerencia de IA' : 'Sugerencia de respaldo'}</b>
+      <p>${esc(suggestion.justificacion)}</p>${B.sugerencia_source === 'fallback' ? '<p class="note">La IA no está disponible; esta sugerencia fija también debe verificarse.</p>' : ''}
+      <div class="row"><button class="btn m" data-a="sprintApply">Aplicar sugerencia</button><button class="btn" data-a="sprintIgnore">Ignorar y continuar</button></div></div>`
+      : `<div class="row"><button class="btn" data-a="sprintSuggest" ${B.cargando ? 'disabled' : ''}>${B.cargando ? 'Consultando…' : 'Pedir sugerencia a la IA'}</button></div>`}
+    <div class="card"><b>Cómo se calcula</b><p class="hint">Capacidad efectiva = 1 − 0.5 × carga. Días = horas ÷ ajuste de habilidades ÷ capacidad ÷ ritmo base. El motor marca riesgo de bug si el nivel está bajo la dificultad o si una tarea difícil se asigna a alguien con dependencia alta de IA. Puntos por tarea: +3 si termina a tiempo, +1 si termina tarde, +0 si no termina; +1 sin bug o −2 con bug; se resta el estrés estimado. El motor calcula las seis combinaciones posibles para mostrar la mejor puntuación de referencia.</p></div>
+    <div class="row"><button class="btn m" data-a="sprintRun" ${assignedCount !== scenario.tareas.length ? 'disabled' : ''}>Simular sprint (${assignedCount}/${scenario.tareas.length})</button></div>`;
+}
+function sprintSimulationHtml() {
+  const scenario = SPRINT_SCENARIO;
+  const dayData = B.dia ? sprintDay(scenario, B.resultado, B.dia) : [];
+  return `<p class="eyebrow">SIMULACIÓN DETERMINISTA</p><h2>Día ${B.dia} de ${scenario.duracion_dias}</h2>
+    <p>La línea de tiempo avanza con la duración calculada para cada asignación. No se ejecuta código externo.</p>
+    <div class="sprint-timeline">${Array.from({ length: scenario.duracion_dias }, (_, index) =>
+      `<span class="${index < B.dia ? 'done' : ''}">${index + 1}</span>`
+    ).join('')}</div>
+    ${B.resultado.tareas.map(taskResult => {
+      const task = scenario.tareas.find(({ id }) => id === taskResult.tarea_id);
+      const developer = scenario.desarrolladores.find(({ id }) => id === taskResult.desarrollador_id);
+      const current = dayData.find(({ tarea_id }) => tarea_id === taskResult.tarea_id);
+      return `<div class="card"><div class="sprint-task-title"><b>${esc(task.titulo)}</b><span>${esc(developer.nombre)}</span></div>
+        <div class="bar2"><i style="width:${current.progreso}%"></i></div><small>${current.completada ? 'Completada' : 'En curso'} · ${taskResult.dias_estimados} días estimados · ${current.progreso}%</small></div>`;
+    }).join('')}
+    <p class="hint">La simulación conserva el mismo resultado aunque se vuelva a ejecutar.</p>`;
+}
+function sprintResultsHtml() {
+  const scenario = SPRINT_SCENARIO, totals = B.resultado.totales, optimalScore = B.optimo.resultado.totales.puntos;
+  const perfect = totals.puntos === optimalScore;
+  const failed = totals.bugs || totals.no_terminadas;
+  const heading = failed ? 'El sprint revela un riesgo' : perfect ? 'Planificación óptima en este escenario' : 'Sprint completado';
+  return `<div class="verdict ${failed ? 'bad' : 'good'}"><h3>${heading}</h3>
+    <p>${totals.bugs ? `${totals.bugs} bug(s) simulados: revisa las señales antes de dar el trabajo por terminado.` : 'El motor no detectó bugs en las asignaciones.'}
+    ${totals.retrasadas ? ` ${totals.retrasadas} tarea(s) llegaron después del plazo.` : ''}</p></div>
+    <div class="grid"><div class="card"><b>${totals.puntos}</b>Puntos</div><div class="card"><b>${totals.a_tiempo}/${scenario.tareas.length}</b>A tiempo</div><div class="card"><b>${totals.bugs}</b>Bugs simulados</div><div class="card"><b>${totals.estres}%</b>Estrés promedio</div></div>
+    <div class="card"><b>Comparación con el óptimo del motor</b><p>Tu puntuación: ${totals.puntos} · mejor combinación encontrada: ${optimalScore}.</p>
+    <p class="hint">La mejor combinación es una referencia del escenario, no una orden: las prioridades reales del equipo pueden cambiar la decisión.</p></div>
+    <h3>Resolución por tarea</h3>${B.resultado.tareas.map(result => {
+      const task = scenario.tareas.find(({ id }) => id === result.tarea_id);
+      const developer = scenario.desarrolladores.find(({ id }) => id === result.desarrollador_id);
+      const state = !result.completada ? 'No terminó' : result.a_tiempo ? 'A tiempo' : 'Retrasada';
+      return `<div class="card"><div class="sprint-task-title"><b>${esc(task.titulo)}</b><span>${esc(developer.nombre)} · ${state}</span></div>
+        <small>${result.dias_estimados} días estimados · ${result.bug ? 'riesgo de bug' : 'sin bug calculado'} · estrés ${Math.round(result.estres * 100)}%</small></div>`;
+    }).join('')}
+    <div class="card"><b>Retrospectiva</b><div id="sprint-retro">${B.retro
+      ? `<p>${esc(B.retro.data.explicacion)}</p>${B.retro.data.factores_citados.map(id => {
+        const factor = B.resultado.factores.find(item => item.id === id);
+        return factor ? `<p class="hint">• ${esc(factor.descripcion)}</p>` : '';
+      }).join('')}${B.retro.source === 'fallback' ? '<p class="note">Retrospectiva fija: el Worker no entregó una respuesta válida.</p>' : ''}`
+      : '<p class="hint">Preparando retrospectiva…</p>'}</div></div>
+    <div class="row"><button class="btn" data-a="sprintEvidence">Ver evidencia</button><button class="btn" data-a="sprintPlan">Revisar asignaciones</button></div>
+    <div class="sprint-evidence" id="sprint-evidence">${B.resultado.tareas.map(result => {
+      const task = scenario.tareas.find(({ id }) => id === result.tarea_id);
+      const developer = scenario.desarrolladores.find(({ id }) => id === result.desarrollador_id);
+      const ratios = Object.entries(task.requisitos).map(([skill, required]) =>
+        `${skill}: ${developer.habilidades[skill] || 0}/${required}`
+      ).join(' · ');
+      return `<div class="card"><b>${esc(task.titulo)} · evidencia del motor</b><p>Habilidades: ${esc(ratios)}. Carga: ${Math.round(developer.carga * 100)}%. Nivel: ${developer.nivel}/5 frente a dificultad ${task.dificultad}/5.</p>
+      <p class="hint">${result.factores.length ? result.factores.map(factor => esc(factor.descripcion)).join(' ') : 'No se registraron factores de riesgo para esta tarea.'}</p></div>`;
+    }).join('')}</div>
+    <div class="row"><button class="btn m" data-a="perfil">Ver mi perfil</button><button class="btn" data-a="sprintRestart">Nuevo sprint</button></div>`;
+}
+function renderSprint(create = false) {
+  if (!B || (!create && !wins.sprint)) return;
+  const html = B.phase === 'simulation' ? sprintSimulationHtml()
+    : B.phase === 'results' ? sprintResultsHtml() : sprintPlanningHtml();
+  win('sprint', 'Liderazgo de Sprint', '▦', html, 760, !create);
+}
+function openSprint() {
+  if (!SPRINT_SCENARIO) return toast('No se pudo cargar el escenario de sprint.');
+  if (!B) B = { phase: 'planning', asignaciones: {}, sugerencia: null, sugerencia_source: null, cargando: false };
+  renderSprint(true);
+}
+async function askSprintSuggestion() {
+  if (!B || B.cargando || B.sugerencia) return;
+  const current = B;
+  current.cargando = true; renderSprint();
+  const response = await requestAssignmentSuggestion(sprintAssignmentInput(), { scenario: SPRINT_SCENARIO });
+  if (B !== current) return;
+  current.cargando = false; current.sugerencia = response.data; current.sugerencia_source = response.source;
+  renderSprint();
+}
+function applySprintSuggestion() {
+  if (!B?.sugerencia) return;
+  B.asignaciones = Object.fromEntries(B.sugerencia.asignaciones.map(({ tarea_id, desarrollador_id }) => [tarea_id, desarrollador_id]));
+  renderSprint();
+  toast('Sugerencia aplicada; todavía puedes cambiar cada asignación.');
+}
+function setSprintAssignment(taskId, developerId) {
+  if (!B || B.phase !== 'planning') return;
+  if (developerId && Object.entries(B.asignaciones).some(([id, assigned]) => id !== taskId && assigned === developerId)) {
+    toast('Cada persona puede recibir una sola tarea en este sprint.');
+    renderSprint();
+    return;
+  }
+  if (developerId) B.asignaciones[taskId] = developerId;
+  else delete B.asignaciones[taskId];
+  renderSprint();
+}
+function startSprintSimulation() {
+  if (!B || B.phase !== 'planning') return;
+  try {
+    const assignments = sprintAssignments();
+    B.resultado = calculateSprint(SPRINT_SCENARIO, assignments);
+    B.optimo = findOptimalAssignment(SPRINT_SCENARIO);
+    B.dia = 0;
+    B.phase = 'simulation';
+    advanceSprintDay();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+function advanceSprintDay() {
+  if (!B || B.phase !== 'simulation') return;
+  if (B.dia >= SPRINT_SCENARIO.duracion_dias) return finishSprint();
+  B.dia += 1;
+  renderSprint();
+  sprintTimer = setTimeout(advanceSprintDay, 420);
+}
+function assignmentsMatch(left, right) {
+  const normalized = assignments => assignments.map(({ tarea_id, desarrollador_id }) => `${tarea_id}:${desarrollador_id}`).sort().join('|');
+  return normalized(left) === normalized(right);
+}
+async function finishSprint() {
+  const current = B, totals = current.resultado.totales;
+  const followed = current.sugerencia_source === 'worker' && assignmentsMatch(sprintAssignments(), current.sugerencia.asignaciones);
+  const reference = calculateSprint(SPRINT_SCENARIO, SPRINT_SCENARIO.sugerencia_respaldo.asignaciones);
+  const helped = followed && totals.puntos > reference.totales.puntos;
+  profile = recordEvent(profile, {
+    type: 'sprint_decision',
+    asignaciones: SPRINT_SCENARIO.tareas.length,
+    optimo: totals.puntos === current.optimo.resultado.totales.puntos,
+    siguio_ia: followed,
+    ia_ayudo: helped,
+    puntos: totals.puntos
+  });
+  sprintHist.push({
+    titulo: SPRINT_SCENARIO.titulo,
+    puntos: totals.puntos,
+    optimo: totals.puntos === current.optimo.resultado.totales.puntos,
+    bugs: totals.bugs,
+    a_tiempo: totals.a_tiempo,
+    estres: totals.estres
+  });
+  current.phase = 'results';
+  renderSprint();
+  const request = {
+    mode: 'B',
+    scenario_id: SPRINT_SCENARIO.id,
+    resultado: {
+      puntos: totals.puntos,
+      optimo_puntos: current.optimo.resultado.totales.puntos,
+      asignaciones: current.resultado.tareas.map(({ factores, ...task }) => task)
+    },
+    factores: current.resultado.factores
+  };
+  const retrospective = await requestSprintRetrospective(request, { scenario: SPRINT_SCENARIO });
+  if (B !== current) return;
+  current.retro = retrospective;
+  renderSprint();
+}
+function showSprintPlan() {
+  if (!B) return;
+  B.phase = 'planning';
+  renderSprint();
+}
+function restartSprint() {
+  B = { phase: 'planning', asignaciones: {}, sugerencia: null, sugerencia_source: null, cargando: false };
+  renderSprint();
+}
 
 /* ---------- Correo: los PR llegan al azar ---------- */
 const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
@@ -432,7 +647,7 @@ function perfil() {
   const prec = pct(hist.filter(h => h.correct).length, n), bugsTot = sum('total'), cov = pct(sum('found'), bugsTot);
   const fol = hist.filter(h => h.followed), folOk = fol.filter(h => h.correct).length;
   const bordes = sum('omisBorde');
-  const rec = !n ? 'Completa tu primera revisión para ver tu perfil.'
+  const rec = !n ? (p.sprints ? 'Compara la carga del equipo con las habilidades antes de aceptar una sugerencia.' : 'Completa tu primera revisión o simulación de sprint para ver tu perfil.')
     : bordes ? `Llevas ${bordes} bug${bordes > 1 ? 's' : ''} de borde sin marcar. Practica casos límite: vacío, negativo y fuera de rango.`
     : hist.some(h => h.falsas) ? 'Tienes falsas alarmas: apóyate en los tests y en la evidencia antes de marcar o bloquear.'
     : fol.length && folOk < fol.length ? 'Seguiste a la IA y te falló. Contrasta su veredicto con tu propio análisis.' : 'Buen criterio. Sigue con el siguiente ticket.';
@@ -442,6 +657,9 @@ function perfil() {
   <div>Seguiste a la IA <b>${fol.length}/${n}</b> veces · te sirvió <b>${folOk}</b></div>
   <div>Marcas hechas <b>${p.lineas_marcadas}</b> · Adoptadas de la IA <b>${p.marcas_ia_adoptadas}</b></div></div>
   ${n ? `<div class="card"><b>PR revisados</b>${hist.map(h => `<div class="it" style="display:flex;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(h.titulo)}</span><span>${h.incident ? '💥 incidente' : h.correct ? '✓ bien decidido' : '✗ falsa alarma'}</span></div>`).join('')}</div>` : ''}
+  <div class="card"><b>Liderazgo de Sprint</b><p>${p.sprints} sprint(s) · ${p.asignaciones_sprint} asignaciones · ${p.sprints_optimos} con puntuación óptima</p>
+    <p class="hint">Sugerencias de IA seguidas: ${p.sugerencias_ia_seguidas} · superiores al respaldo: ${p.sugerencias_ia_utiles}</p>
+    ${sprintHist.map(item => `<div class="it" style="display:flex;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(item.titulo)}</span><span>${item.puntos} pts · ${item.bugs} bug(s) · estrés ${item.estres}%</span></div>`).join('')}</div>
   <div class="card"><b>Qué practicar</b><p class="hint">${rec}</p></div>`, 480);
 }
 
@@ -450,11 +668,18 @@ const acts = {
   open: e => startReview(+e.dataset.i), ai: review, approve: () => decide(true), changes: () => decide(false), perfil, lock,
   adopt: e => adopt(e.dataset.l, e.dataset.c), drop: e => { delete S.marks[e.dataset.l]; paint(); },
   ev: () => $('#ev').classList.toggle('open'),
+  sprintSuggest: askSprintSuggestion,
+  sprintApply: applySprintSuggestion,
+  sprintIgnore: () => { if (B) { B.sugerencia = null; B.sugerencia_source = null; renderSprint(); } },
+  sprintRun: startSprintSimulation,
+  sprintEvidence: () => $('#sprint-evidence', wins.sprint?.el)?.classList.toggle('open'),
+  sprintPlan: showSprintPlan,
+  sprintRestart: restartSprint,
   deployVariants: renderDeployVariants, deployVariant: e => selectDeployVariant(e.dataset.v),
   deployReview: reviewDeploy, deployCorrect: correctDeploy, deployMerge: mergeDeploy,
   deployEvidence: () => $('#deployEv', wins.deploy.el).classList.toggle('open'), deployNext: nextDeployTicket
 };
-const ics = { mail: () => mail(), perfil, deploy: openDeploy };
+const ics = { mail: () => mail(), perfil, deploy: openDeploy, sprint: openSprint };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]'); if (a) return acts[a.dataset.a](a);
   const i = e.target.closest('[data-ic]'); if (i) return ics[i.dataset.ic]();
@@ -462,19 +687,22 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-tag]'); if (t) return mark(t.dataset.tag);
   const l = e.target.closest('.ln'); if (l && editable() && wins.rev?.el.contains(l)) sheet(l.dataset.l);
 });
+document.addEventListener('change', e => {
+  const select = e.target.closest('[data-sprint-task]');
+  if (select) setSprintAssignment(select.dataset.sprintTask, select.value);
+});
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList?.contains('ln') && editable()) sheet(e.target.dataset.l); });
 const clock = () => ($('#clk').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }));
 
 function boot() {
-  clearTimeout(timer);
-  clearTimeout(deployTimer);
+  clearTimeout(timer); clearTimeout(deployTimer); clearTimeout(sprintTimer);
   Object.values(wins).forEach(o => { o.el.remove(); o.tk.remove(); }); wins = {};
   document.querySelectorAll('.inc').forEach(x => x.remove());
-  profile = createProfile(); hist = []; inbox = []; queue = makeQueue(); deployQueue = []; D = null; S = null; T = null; mailSel = 0;
+  profile = createProfile(); hist = []; sprintHist = []; inbox = []; queue = makeQueue(); deployQueue = []; D = null; S = null; T = null; B = null; mailSel = 0;
   refresh(); timer = setTimeout(() => deliver(true), 900);
 }
 function showLogin() {
-  clearTimeout(timer); $('#nm').value = user === 'Dev' ? '' : user;
+  clearTimeout(timer); clearTimeout(deployTimer); clearTimeout(sprintTimer); D = null; B = null; $('#nm').value = user === 'Dev' ? '' : user;
   $('#login').classList.remove('out'); setTimeout(() => $('#nm').focus(), 50);
 }
 function start() {
@@ -482,6 +710,12 @@ function start() {
 }
 $('#go').onclick = start; $('#nm').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
 $('#reset').onclick = showLogin; $('#start').onclick = () => { if (!$('#login').classList.contains('out')) return; mail(); };
+$('#sprintLaunch').onclick = openSprint;
 clock(); setInterval(clock, 30000);
-fetch('data/tickets.json').then(r => r.json()).then(d => { TICKETS = d.tickets; profile = createProfile(); hist = []; inbox = []; queue = []; hero(); })
+fetch('data/tickets.json').then(r => r.json()).then(d => { TICKETS = d.tickets; profile = createProfile(); hist = []; sprintHist = []; inbox = []; queue = []; hero(); })
   .catch(() => toast('No se pudo cargar data/tickets.json'));
+fetch('data/sprint.json').then(r => {
+  if (!r.ok) throw new Error('No se pudo cargar el escenario de sprint.');
+  return r.json();
+}).then(data => { SPRINT_SCENARIO = data.escenario; })
+  .catch(() => toast('No se pudo cargar data/sprint.json'));

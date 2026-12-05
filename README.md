@@ -4,7 +4,7 @@
 
 > **ConstruThon 2026** · Equipo de 3 personas · Simulador para entrenar el criterio de revisión de código.
 
-**Estado:** CazaBugs y Deploy están conectados a los tickets, al motor determinista y al Worker de IA. El despliegue público del juego sigue pendiente.
+**Estado:** CazaBugs (revisión de PR), Deploy (variantes listas) y Liderazgo de Sprint están conectados a sus motores; las rutas IA de Sprint están implementadas en el Worker local. Hay que volver a desplegarlo para activarlas en Cloudflare; el despliegue público del juego sigue pendiente.
 
 ## Antes de entregar
 
@@ -21,18 +21,21 @@
 
 **Para quién:** estudiantes de programación, bootcamps, universidades y equipos que incorporan desarrolladores junior.
 
-**Qué cambia:** la persona practica cómo revisar un PR o elegir una variante preparada, decidir si aprobarla o hacer merge y comprobar el resultado con evidencia. En Deploy, el incidente muestra la consecuencia de dejar pasar un bug; el perfil ayuda a reconocer si corregir a tiempo o seguir una sugerencia de IA sirvió. La decisión final sigue siendo de quien juega.
+**Qué cambia:** la persona practica revisar un PR, elegir una variante preparada o liderar un sprint, y comprobar cada resultado con evidencia. El perfil ayuda a reconocer si corregir a tiempo o seguir una sugerencia de IA sirvió. La decisión final sigue siendo de quien juega.
 
 ## 2. Cómo probar la solución — criterio B
 
-La interfaz de escritorio ofrece dos ciclos:
+La interfaz de escritorio ofrece tres ciclos:
 
 - **CazaBugs:** abre los PR que llegan al correo, permite marcar hasta tres líneas, consultar y ajustar una vez la opinión de IA, y decidir si aprobar o pedir cambios. Los tests ocultos determinan el resultado y la puntuación.
 - **Deploy:** permite elegir una variante preparada, revisar su PR con la misma IA y hacer merge o corregir (máximo dos correcciones). El merge ejecuta los tests ocultos; si fallan, aparece un incidente diferido y un post-mortem con evidencia.
+- **Liderazgo de Sprint:** asigna tres tareas a tres perfiles, simula el sprint día por día y compara la puntuación con las seis permutaciones posibles. Permite consultar, aplicar o ignorar una sugerencia de IA; el resultado muestra factores y evidencia del motor.
 
-Ante fallo de red o respuesta inválida, se muestra el texto fijo del ticket. La IA no decide el resultado: el motor determinista ejecuta las implementaciones locales y conserva la evidencia. Los tests de tickets, motor, puntuación, perfil, Worker y respaldos se comprueban con `npm test`. No hay enlace público del juego.
+Ante fallo de red o respuesta inválida, se muestra el texto fijo del ticket o del escenario. La IA no decide el resultado: el motor determinista ejecuta las implementaciones locales y conserva la evidencia. Los tests de tickets, motor, puntuación, perfil, Worker y respaldos se comprueban con `npm test`. No hay enlace público del juego.
 
 El proxy de IA está desplegado en Cloudflare Worker: `https://devquest-ai-proxy.devquest-synnous025.workers.dev`.
+
+Las rutas nuevas `/assignment` y `/retrospective` están en el código local del Worker. Para activarlas en esa URL, ejecutar el comando de despliegue indicado abajo; los secretos ya cargados en Cloudflare se conservan y no hace falta volver a introducirlos.
 
 **Ejecución local prevista:** servir los archivos estáticos desde la raíz del repositorio con:
 
@@ -40,7 +43,7 @@ El proxy de IA está desplegado en Cloudflare Worker: `https://devquest-ai-proxy
 python3 -m http.server 8000
 ```
 
-Después, abrir `http://localhost:8000`, ingresar un nombre y elegir Correo para CazaBugs o Deploy desde el escritorio. Deploy reutiliza los tickets existentes, muestra tests visibles y mantiene el resultado determinista; el incidente se demora 60 segundos para simular tráfico en producción. El Modo B no forma parte del alcance inicial.
+Después, abrir `http://localhost:8000`, ingresar un nombre y elegir Correo para CazaBugs, o abrir **Deploy** o **Liderazgo de Sprint** desde el escritorio. Deploy reutiliza tickets existentes y demora 60 segundos antes de mostrar un incidente; Sprint permite probar asignaciones y abrir la evidencia. El botón Reiniciar permanece visible durante la sesión.
 
 Para desarrollar localmente desde la raíz del repositorio:
 
@@ -50,7 +53,7 @@ cp worker/.dev.vars.example worker/.dev.vars
 npx wrangler@latest dev --config worker/wrangler.toml
 ```
 
-Para desplegar o actualizar el Worker, iniciar sesión con `npx wrangler@latest login`, ejecutar `npx wrangler@latest deploy --config worker/wrangler.toml` y cargar cada clave con `npx wrangler@latest secret put GEMINI_API_KEY --config worker/wrangler.toml` (y `GROQ_API_KEY` si se usa). Wrangler pide cada valor interactivamente. No guardar claves en el repo ni en el navegador.
+Para desplegar o actualizar el Worker, iniciar sesión con `npx wrangler@latest login` y ejecutar `npx wrangler@latest deploy --config worker/wrangler.toml`. Los secretos se configuran una sola vez con `npx wrangler@latest secret put GEMINI_API_KEY --config worker/wrangler.toml` (y `GROQ_API_KEY` si se usa); si ya están en Cloudflare, no hace falta volver a cargarlos. Wrangler pide el valor interactivamente. No guardar claves en el repo ni en el navegador.
 
 `worker/wrangler.toml` permite `http://localhost:8000`, `http://127.0.0.1:8000` y el origen esperado de GitHub Pages, `https://juanda2312.github.io`. Confirmar o ajustar ese origen si Pages usa un dominio personalizado. La URL pública se configura en `index.html` mediante `globalThis.DEVQUEST_WORKER_URL`.
 
@@ -58,12 +61,12 @@ La planificación de archivos, contratos, horarios y verificación está en [doc
 
 ## 3. Uso de IA — criterio C
 
-La integración ofrece `/review` y `/postmortem` mediante el Worker, con Groq como proveedor primario y Gemini como respaldo según los secretos configurados. CazaBugs y Deploy envían a `/review` solo la variante revisada y sus tests visibles; a `/postmortem` solo llegan tests ocultos fallidos confirmados por el motor y el contexto mínimo permitido. El cliente valida el esquema y que las líneas citadas existan en el código de esa variante. Ante fallo de red o respuesta inválida, usa el texto fijo del ticket y devuelve `source:"fallback"` para indicarlo. La IA aporta una segunda opinión, pero no decide el resultado ni sustituye la decisión de la persona.
+La integración ofrece `/review` y `/postmortem` para CazaBugs y Deploy, y `/assignment` y `/retrospective` para Sprint. Groq es el proveedor primario y Gemini el respaldo según los secretos configurados. La UI envía solo tests visibles a `/review` y solo tests ocultos fallidos confirmados por el motor a `/postmortem`; los clientes validan los esquemas y que las líneas citadas existan en el código de la variante revisada. Las rutas de Sprint reciben perfiles y resultados ficticios del escenario, validan asignaciones únicas y solo admiten factores calculados por el motor. Ante fallo de red o respuesta inválida, se usa texto fijo con `source:"fallback"`. La IA aporta una segunda opinión, pero no decide puntuaciones, merges ni resultados de producción. Hay que desplegar el Worker actualizado para activar las rutas de Sprint; hasta entonces funciona el respaldo local.
 
 | Herramienta o modelo | Para qué se prevé usar | Dónde corre |
 |---|---|---|
-| Groq (`llama-3.3-70b-versatile`) y Gemini (`gemini-2.5-flash`) | Revisor de PR por línea y post-mortem, con salida JSON estricta | API del proveedor llamada desde un Cloudflare Worker; claves `GROQ_API_KEY` y `GEMINI_API_KEY` configuradas solo como secretos |
-| Motor determinista de DevQuest | Ejecutar tests, puntuar marcas y registrar eventos de perfil | JavaScript en módulos ES; usa implementaciones estáticas y nunca ejecuta el código mostrado en el ticket |
+| Groq (`llama-3.3-70b-versatile`) y Gemini (`gemini-2.5-flash`) | Revisión de PR, post-mortem, sugerencia de asignación y retrospectiva, con salida JSON estricta | API del proveedor llamada desde un Cloudflare Worker; claves `GROQ_API_KEY` y `GEMINI_API_KEY` configuradas solo como secretos |
+| Motor determinista de DevQuest | Ejecutar tests, puntuar marcas, simular duración/riesgo/carga del sprint y registrar eventos de perfil | JavaScript en módulos ES; usa implementaciones y escenarios estáticos y nunca ejecuta código de tickets |
 
 El jugador conserva la decisión final; la puntuación, el resultado de producción y el incidente siguen determinados por el motor, no por el modelo de IA.
 
@@ -73,6 +76,7 @@ El jugador conserva la decisión final; la puntuación, el resultado de producci
 - **Límites:** cantidad de solicitudes y tokens, disponibilidad del proveedor y cobertura limitada de tickets. Hay timeout, reintento acotado y proveedor secundario; si ambos fallan, se conserva el flujo con texto de respaldo.
 - **Simulación:** Deploy usa un reloj acelerado de 60 segundos antes de mostrar un incidente; ajustar `deployIncidentMs` en `js/ui/app.js` para una demo más corta.
 - **Privacidad y seguridad:** no se solicitan datos personales; las claves no se incluyen en el repositorio ni en el navegador. Los tickets usan datos de prueba y fragmentos de código preparados por el equipo. El Worker es público: CORS restringe orígenes de navegador, pero no autentica clientes ni evita solicitudes directas; añadir límites de uso antes de difundirlo ampliamente.
+- **Alcance del simulador:** el sprint usa tres perfiles ficticios, tres tareas y fórmulas deterministas explícitas. El resultado orienta una conversación de equipo; no reemplaza estimaciones ni decisiones profesionales reales.
 - **Siguiente paso para un piloto:** ampliar tickets y escenarios, medir el uso/costo real y evaluar cuentas de usuario solo si hacen falta.
 - **Usuarios potenciales:** universidades, bootcamps y equipos que acompañan a desarrolladores junior.
 
@@ -82,11 +86,11 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 
 | Componente | Origen y licencia | Estado |
 |---|---|---|
-| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | CazaBugs y Deploy conectados a tickets y motor determinista |
+| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | CazaBugs, Deploy, Sprint y motores deterministas conectados |
 | Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
 | Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
-| Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker desplegado; juego pendiente |
-| Groq y Gemini | APIs de modelos; revisar términos y límites del plan elegido | Integradas mediante secretos del Worker |
+| Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Worker para A y B; juego pendiente |
+| Groq y Gemini | APIs de modelos; revisar términos y límites del plan elegido | Rutas de revisión, post-mortem, sugerencia y retrospectiva; claves solo en secretos del Worker |
 | Imagen de encabezado ConstruThon | Recurso alojado en `AECODE-ConstruThon/correo-assets`; licencia/permiso por verificar | Pendiente |
 | Código de DevQuest | MIT; ver [LICENSE](./LICENSE) | Elegida; completar titular de copyright |
 

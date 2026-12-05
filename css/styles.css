@@ -19,6 +19,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}:focus
 .wb{padding:16px;overflow:auto;user-select:text}
 .bar{position:fixed;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:8px;padding:0 10px;background:#0a0e1ee6;border-top:1px solid var(--line);backdrop-filter:blur(12px)}
 .start{padding:7px 14px;border-radius:10px;font-weight:800;background:linear-gradient(100deg,var(--vio),#4f8cff)}
+.sprint-launch{padding:6px 10px;border:1px solid #6ee7f955;border-radius:9px;color:var(--ice);font-size:13px;font-weight:700;white-space:nowrap}
 .tasks{display:flex;gap:6px;flex:1;overflow:hidden}.tk{padding:6px 12px;border-radius:9px;background:#ffffff12;font-size:13px;white-space:nowrap}.tk.on{box-shadow:inset 0 -2px var(--ice)}
 .rst{padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:var(--mut);font-size:13px}.rst:hover{color:var(--fg)}
 time{font-size:13px;color:var(--mut);min-width:44px;text-align:right}
@@ -157,3 +158,16 @@ time{font-size:13px;color:var(--mut);min-width:44px;text-align:right}
 }
 
 @media(min-width:1180px){.hero{left:auto;right:44px;top:50%;transform:translateY(-50%);width:min(400px,calc(100% - 860px))}}
+
+/* ---- Liderazgo de Sprint ---- */
+.sprint-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.sprint-people .card{margin:0}.sprint-role,.sprint-facts{display:block;color:var(--mut);font-size:12px}
+.sprint-facts{display:flex;flex-wrap:wrap;gap:4px 10px;margin:8px 0}
+.sprint-task{margin:8px 0}.sprint-task>div:first-child,.sprint-task-title{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sprint-task .pill{white-space:nowrap}.sprint-task small,.sprint-people small{color:var(--mut)}
+.sprint-select-label{display:block;margin-top:10px;font-size:13px;font-weight:700}
+.sprint-select{width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#0a0e1e;color:var(--fg);font:inherit}
+.sprint-timeline{display:flex;justify-content:space-between;gap:8px;margin:18px 4px}
+.sprint-timeline span{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:50%;color:var(--mut)}
+.sprint-timeline span.done{background:var(--vio);border-color:var(--vio);color:#fff}
+.sprint-evidence{display:none}.sprint-evidence.open{display:block}

@@ -1,4 +1,9 @@
-import { validatePostmortem, validateReview } from "./validate.js";
+import {
+  validateAssignmentSuggestion,
+  validatePostmortem,
+  validateReview,
+  validateSprintRetrospective
+} from "./validate.js";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -107,6 +112,88 @@ export async function requestPostmortem(input, options = {}) {
   try {
     const value = await postJson(`${url}/postmortem`, requestBody);
     return { data: validatePostmortem(value, failedTests), source: "worker" };
+  } catch {
+    return { data: fallback(), source: "fallback" };
+  }
+}
+
+function sprintScenario(options) {
+  const scenario = options.scenario;
+  if (!scenario || !Array.isArray(scenario.tareas) || !Array.isArray(scenario.desarrolladores)) {
+    throw new TypeError("Se requiere el escenario local para validar la respuesta y usar su respaldo.");
+  }
+  return scenario;
+}
+
+function fallbackAssignment(scenario) {
+  const reference = scenario.sugerencia_respaldo;
+  if (!reference || !Array.isArray(reference.asignaciones) || typeof reference.justificacion !== "string") {
+    throw new TypeError("El escenario no tiene una sugerencia fija válida.");
+  }
+  return validateAssignmentSuggestion(
+    { asignaciones: reference.asignaciones, justificacion: reference.justificacion },
+    scenario.tareas.map(({ id }) => id),
+    scenario.desarrolladores.map(({ id }) => id),
+  );
+}
+
+function assignmentIds(scenario) {
+  return {
+    tasks: scenario.tareas.map(({ id }) => id),
+    developers: scenario.desarrolladores.map(({ id }) => id),
+  };
+}
+
+export async function requestAssignmentSuggestion(input, options = {}) {
+  const scenario = sprintScenario(options);
+  const fallback = () => fallbackAssignment(scenario);
+  let url;
+  try {
+    url = getWorkerUrl();
+  } catch {
+    return { data: fallback(), source: "fallback" };
+  }
+  if (!url) return { data: fallback(), source: "fallback" };
+
+  const { tasks, developers } = assignmentIds(scenario);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const value = await postJson(`${url}/assignment`, input);
+      return {
+        data: validateAssignmentSuggestion(value, tasks, developers),
+        source: "worker"
+      };
+    } catch {
+      if (attempt === 1) return { data: fallback(), source: "fallback" };
+    }
+  }
+  return { data: fallback(), source: "fallback" };
+}
+
+export async function requestSprintRetrospective(input, options = {}) {
+  const scenario = sprintScenario(options);
+  const factorIds = input.factores.map(({ id }) => id);
+  const fallback = () => validateSprintRetrospective(
+    {
+      explicacion: scenario.retrospectiva_respaldo,
+      factores_citados: factorIds
+    },
+    factorIds,
+  );
+  let url;
+  try {
+    url = getWorkerUrl();
+  } catch {
+    return { data: fallback(), source: "fallback" };
+  }
+  if (!url) return { data: fallback(), source: "fallback" };
+
+  try {
+    const value = await postJson(`${url}/retrospective`, input);
+    return {
+      data: validateSprintRetrospective(value, factorIds),
+      source: "worker"
+    };
   } catch {
     return { data: fallback(), source: "fallback" };
   }

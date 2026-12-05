@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "escenario": {
+    "id": "lanzamiento-pagos",
+    "titulo": "Lanzamiento de pagos bajo presión",
+    "objetivo": "Entregar una actualización segura del checkout y un reporte de conversión antes de la revisión del viernes.",
+    "duracion_dias": 5,
+    "ritmo_base": 5,
+    "umbral_bug": 0.6,
+    "desarrolladores": [
+      {
+        "id": "ana",
+        "nombre": "Ana",
+        "rol": "Senior · referente del equipo",
+        "nivel": 4,
+        "carga": 0.9,
+        "dependencia_ia": "baja",
+        "habilidades": { "backend": 5, "seguridad": 5, "datos": 4, "interfaz": 3 }
+      },
+      {
+        "id": "bruno",
+        "nombre": "Bruno",
+        "rol": "Semi-senior · perfil analítico",
+        "nivel": 3,
+        "carga": 0.35,
+        "dependencia_ia": "media",
+        "habilidades": { "backend": 3, "seguridad": 2, "datos": 4, "interfaz": 3 }
+      },
+      {
+        "id": "carla",
+        "nombre": "Carla",
+        "rol": "Junior · fuerte en interfaz",
+        "nivel": 1,
+        "carga": 0.15,
+        "dependencia_ia": "alta",
+        "habilidades": { "backend": 2, "seguridad": 1, "datos": 2, "interfaz": 5 }
+      }
+    ],
+    "tareas": [
+      {
+        "id": "checkout-seguro",
+        "titulo": "Endurecer el checkout",
+        "descripcion": "Validar el flujo de pago antes de la campaña; un fallo afecta cobros y confianza.",
+        "requisitos": { "backend": 3, "seguridad": 4 },
+        "horas": 14,
+        "prioridad": "Crítica",
+        "deadline_dias": 3,
+        "dificultad": 4
+      },
+      {
+        "id": "pagina-campana",
+        "titulo": "Publicar la página de campaña",
+        "descripcion": "La página debe quedar lista antes del anuncio de la promoción.",
+        "requisitos": { "interfaz": 4, "backend": 2 },
+        "horas": 8,
+        "prioridad": "Urgente",
+        "deadline_dias": 2,
+        "dificultad": 1
+      },
+      {
+        "id": "reporte-conversion",
+        "titulo": "Preparar el reporte de conversión",
+        "descripcion": "Producto necesita datos consistentes para la revisión semanal.",
+        "requisitos": { "datos": 3, "backend": 3 },
+        "horas": 10,
+        "prioridad": "Alta",
+        "deadline_dias": 4,
+        "dificultad": 3
+      }
+    ],
+    "sugerencia_respaldo": {
+      "asignaciones": [
+        { "tarea_id": "checkout-seguro", "desarrollador_id": "bruno" },
+        { "tarea_id": "pagina-campana", "desarrollador_id": "carla" },
+        { "tarea_id": "reporte-conversion", "desarrollador_id": "ana" }
+      ],
+      "justificacion": "La propuesta prioriza la salida de la campaña y reparte el trabajo analítico; verifica si la carga y la experiencia en seguridad permiten cumplir el plazo."
+    },
+    "retrospectiva_respaldo": "Compara carga y habilidades con los requisitos. Una sugerencia no reemplaza comprobar seguridad, plazo y capacidad disponible."
+  }
+}

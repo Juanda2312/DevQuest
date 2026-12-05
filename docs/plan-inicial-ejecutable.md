@@ -1,10 +1,10 @@
 # DevQuest v2 — planificación inicial ejecutable
 
-Plan de trabajo para tres personas en Linux, con HTML, CSS, JavaScript ES Modules sin bundler, GitHub Pages y un Cloudflare Worker como proxy de Groq/Gemini. Este documento conserva los contratos de planificación originales; la interfaz actual ofrece CazaBugs y Deploy, y el despliegue público del juego sigue pendiente.
+Plan de trabajo inicial para tres personas en Linux, con HTML, CSS, JavaScript ES Modules sin bundler, GitHub Pages y un Cloudflare Worker como proxy de Groq/Gemini. Este documento conserva los contratos de planificación originales; para el estado y las instrucciones actuales de uso, consulta el README.
 
-**Estado de implementación:** el esquema, los tickets, el ejecutor determinista, la puntuación de CazaBugs, el perfil y el ciclo Deploy están conectados a la UI. Los identificadores internos de variantes A/B/C y los contratos del Worker se mantienen por compatibilidad.
+**Estado de implementación:** CazaBugs y Deploy están conectados a tickets, motor determinista, perfil y Worker. También se implementó Liderazgo de Sprint, con escenario, puntuación, asignación óptima por fuerza bruta y rutas de IA con validación y respaldo. Los identificadores internos de variantes A/B/C se mantienen por compatibilidad.
 
-**Producto mínimo:** CazaBugs completo y determinista, más Deploy con variantes, revisor de IA, hasta dos correcciones, merge, tests ocultos e incidente diferido. El Modo B queda fuera del alcance inicial.
+**Alcance actual:** CazaBugs, Deploy y Liderazgo de Sprint (Modo B). Las reglas de corte y el producto mínimo descritos más adelante pertenecen al plan inicial; el Modo C histórico aparece en la interfaz como Deploy.
 
 ## 1. Árbol de archivos y contratos de interfaz (APIs internas)
 

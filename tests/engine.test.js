@@ -113,7 +113,12 @@ test("el perfil agrega eventos sin mutar el estado anterior", () => {
     aciertos_ia_deploy: 0,
     incidentes: 1,
     correcciones: 0,
-    correcciones_a_tiempo: 0
+    correcciones_a_tiempo: 0,
+    sprints: 0,
+    asignaciones_sprint: 0,
+    sprints_optimos: 0,
+    sugerencias_ia_seguidas: 0,
+    sugerencias_ia_utiles: 0
   });
   assert.throws(() => recordEvent(updated, { type: "unknown" }), /desconocido/);
 });
@@ -143,7 +148,12 @@ test("el perfil resume decisiones, seguimiento de IA y merges correctos de Deplo
     aciertos_ia_deploy: 2,
     incidentes: 0,
     correcciones: 1,
-    correcciones_a_tiempo: 1,
+    sprints: 0,
+    asignaciones_sprint: 0,
+    sprints_optimos: 0,
+    sugerencias_ia_seguidas: 0,
+    sugerencias_ia_utiles: 0,
+    correcciones_a_tiempo: 1
   });
 });
 
