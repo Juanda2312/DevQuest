@@ -35,7 +35,14 @@ export function summarizeProfile(profile) {
     decisiones_a: count("decision_a"),
     variantes_seleccionadas: count("variant_selected"),
     decisiones_c: count("decision_c"),
+    merges_deploy: profile.events.filter((event) => event.type === "decision_c" && event.decision === "merge").length,
+    merges_correctos: profile.events.filter((event) => event.type === "decision_c" && event.decision === "merge" && event.decision_correcta).length,
+    seguimientos_ia: profile.events.filter((event) => event.type === "decision_c" && event.siguio_ia).length,
+    aciertos_ia_deploy: profile.events.filter((event) =>
+      (event.type === "decision_c" && event.decision === "merge" || event.type === "correction") && event.ia_correcta,
+    ).length,
     incidentes: count("incident"),
-    correcciones: count("correction")
+    correcciones: count("correction"),
+    correcciones_a_tiempo: profile.events.filter((event) => event.type === "correction" && event.evito_incidente).length
   };
 }

@@ -202,6 +202,36 @@ test("client returns validated ticket copy when Worker URL is not configured", a
   }
 });
 
+test("client validates fallback comments against the selected variant line count", async () => {
+  const previousUrl = globalThis.DEVQUEST_WORKER_URL;
+  delete globalThis.DEVQUEST_WORKER_URL;
+  const variantTicket = {
+    codigo: ["function f() {", "  return 0;", "}"],
+    comentarios_respaldo: [{
+      variant_id: "B",
+      comentarios: [{ linea: 4, categoria: "borde", severidad: "media", texto: "Revisa el límite." }],
+      veredicto: "cambios",
+      resumen: "Falta validar el límite inferior.",
+    }],
+  };
+  try {
+    const result = await requestReview({
+      mode: "C",
+      ticket_id: "descuento",
+      variant_id: "B",
+      enunciado: "Revisar el límite.",
+      codigo: ["function f() {", "  const x = 1;", "  return x;", "}",],
+      tests_visibles: [{ id: "v1", entrada: [], esperado: {}, obtenido: {}, paso: true }],
+      ticket: variantTicket,
+    });
+    assert.equal(result.source, "fallback");
+    assert.equal(result.data.comentarios[0].linea, 4);
+  } finally {
+    if (previousUrl === undefined) delete globalThis.DEVQUEST_WORKER_URL;
+    else globalThis.DEVQUEST_WORKER_URL = previousUrl;
+  }
+});
+
 test("client uses fixed postmortem text if Worker URL is not configured", async () => {
   const previousUrl = globalThis.DEVQUEST_WORKER_URL;
   delete globalThis.DEVQUEST_WORKER_URL;
@@ -214,6 +244,34 @@ test("client uses fixed postmortem text if Worker URL is not configured", async 
     assert.equal(result.source, "fallback");
     assert.equal(result.data.linea, 2);
     assert.equal(result.data.explicacion, ticket.explicacion_ref.explicacion);
+  } finally {
+    if (previousUrl === undefined) delete globalThis.DEVQUEST_WORKER_URL;
+    else globalThis.DEVQUEST_WORKER_URL = previousUrl;
+  }
+});
+
+test("client falls back to failed-test evidence for Deploy postmortems", async () => {
+  const previousUrl = globalThis.DEVQUEST_WORKER_URL;
+  delete globalThis.DEVQUEST_WORKER_URL;
+  const deployTicket = {
+    ...ticket,
+    explicacion_ref: { ...ticket.explicacion_ref, linea: null },
+  };
+  try {
+    const result = await requestPostmortem({
+      mode: "C",
+      ticket: deployTicket,
+      ticket_id: "descuento",
+      variant_id: "C",
+      tests_ocultos_fallidos: [{ linea_evidencia: [2] }],
+      contexto: {
+        decision: "merge",
+        vueltas: 1,
+        perfil: { correcciones: 1, siguio_ia: false },
+      },
+    });
+    assert.equal(result.source, "fallback");
+    assert.equal(result.data.linea, 2);
   } finally {
     if (previousUrl === undefined) delete globalThis.DEVQUEST_WORKER_URL;
     else globalThis.DEVQUEST_WORKER_URL = previousUrl;
