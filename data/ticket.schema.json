@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DevQuest tickets",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "tickets"],
+  "properties": {
+    "version": { "const": 1 },
+    "tickets": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/ticket" }
+    }
+  },
+  "$defs": {
+    "expected": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "valor"],
+          "properties": {
+            "tipo": { "const": "numero" },
+            "valor": { "type": "number" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "valor"],
+          "properties": {
+            "tipo": { "const": "no_finito" },
+            "valor": { "enum": ["NaN", "Infinity", "-Infinity"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "valor"],
+          "properties": {
+            "tipo": { "const": "array" },
+            "valor": { "type": "array" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "valor"],
+          "properties": {
+            "tipo": { "const": "texto" },
+            "valor": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "valor"],
+          "properties": {
+            "tipo": { "const": "booleano" },
+            "valor": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "nombre"],
+          "properties": {
+            "tipo": { "const": "error" },
+            "nombre": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "testCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "entrada", "esperado", "linea_evidencia"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "entrada": { "type": "array" },
+        "esperado": { "$ref": "#/$defs/expected" },
+        "linea_evidencia": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 },
+          "uniqueItems": true
+        }
+      }
+    },
+    "comment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["linea", "categoria", "severidad", "texto"],
+      "properties": {
+        "linea": { "type": "integer", "minimum": 1 },
+        "categoria": {
+          "enum": ["borde", "seguridad", "rendimiento", "logica", "estilo"]
+        },
+        "severidad": { "enum": ["baja", "media", "alta"] },
+        "texto": { "type": "string", "minLength": 1, "maxLength": 500 }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "etiqueta", "codigo", "resultado_esperado"],
+      "properties": {
+        "id": { "enum": ["A", "B", "C"] },
+        "etiqueta": { "type": "string", "minLength": 1 },
+        "codigo": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "resultado_esperado": { "enum": ["bug", "correcta", "parcial"] }
+      }
+    },
+    "bugLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["linea", "categoria"],
+      "properties": {
+        "linea": { "type": "integer", "minimum": 1 },
+        "categoria": {
+          "enum": ["borde", "seguridad", "rendimiento", "logica", "estilo"]
+        }
+      }
+    },
+    "fallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["variant_id", "comentarios", "veredicto", "resumen"],
+      "properties": {
+        "variant_id": { "enum": ["A", "B", "C"] },
+        "comentarios": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/comment" }
+        },
+        "veredicto": { "enum": ["aprobar", "cambios"] },
+        "resumen": { "type": "string", "minLength": 1, "maxLength": 500 }
+      }
+    },
+    "ticket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "titulo",
+        "enunciado",
+        "deadline",
+        "valor_negocio",
+        "funcion",
+        "codigo",
+        "es_limpio",
+        "lineas_bug",
+        "variantes",
+        "tests_visibles",
+        "tests_ocultos",
+        "explicacion_ref",
+        "comentarios_respaldo"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "titulo": { "type": "string", "minLength": 1 },
+        "enunciado": { "type": "string", "minLength": 1 },
+        "deadline": { "type": "string", "minLength": 1 },
+        "valor_negocio": { "type": "string", "minLength": 1 },
+        "funcion": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$" },
+        "codigo": {
+          "$comment": "El índice del arreglo más uno es el número de línea mostrado al jugador.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "es_limpio": { "type": "boolean" },
+        "lineas_bug": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/bugLine" }
+        },
+        "variantes": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            {
+              "allOf": [
+                { "$ref": "#/$defs/variant" },
+                { "properties": { "id": { "const": "A" } } }
+              ],
+              "type": "object"
+            },
+            {
+              "allOf": [
+                { "$ref": "#/$defs/variant" },
+                { "properties": { "id": { "const": "B" } } }
+              ],
+              "type": "object"
+            },
+            {
+              "allOf": [
+                { "$ref": "#/$defs/variant" },
+                { "properties": { "id": { "const": "C" } } }
+              ],
+              "type": "object"
+            }
+          ],
+          "items": false
+        },
+        "tests_visibles": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/testCase" }
+        },
+        "tests_ocultos": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/testCase" }
+        },
+        "explicacion_ref": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["linea", "explicacion", "leccion"],
+          "properties": {
+            "linea": { "type": ["integer", "null"], "minimum": 1 },
+            "explicacion": { "type": "string", "minLength": 1 },
+            "leccion": { "type": "string", "minLength": 1 }
+          }
+        },
+        "comentarios_respaldo": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            {
+              "allOf": [
+                { "$ref": "#/$defs/fallback" },
+                { "properties": { "variant_id": { "const": "A" } } }
+              ],
+              "type": "object"
+            },
+            {
+              "allOf": [
+                { "$ref": "#/$defs/fallback" },
+                { "properties": { "variant_id": { "const": "B" } } }
+              ],
+              "type": "object"
+            },
+            {
+              "allOf": [
+                { "$ref": "#/$defs/fallback" },
+                { "properties": { "variant_id": { "const": "C" } } }
+              ],
+              "type": "object"
+            }
+          ],
+          "items": false
+        }
+      }
+    }
+  }
+}

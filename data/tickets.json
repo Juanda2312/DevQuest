@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "tickets": [
+    {
+      "id": "descuento",
+      "titulo": "Descuento",
+      "enunciado": "La tienda en línea tiene una promoción relámpago y pierde ingresos cada hora que el precio se calcula mal.",
+      "deadline": "Hoy a las 6 p. m.",
+      "valor_negocio": "Ventas de la campaña",
+      "funcion": "applyDiscount",
+      "codigo": [
+        "function applyDiscount(price, pct) {",
+        "  return price - (price * pct) / 100;",
+        "}"
+      ],
+      "es_limpio": false,
+      "lineas_bug": [
+        { "linea": 2, "categoria": "borde" }
+      ],
+      "variantes": [
+        {
+          "id": "A",
+          "etiqueta": "Sin limitar el porcentaje",
+          "codigo": [
+            "function applyDiscount(price, pct) {",
+            "  return price - (price * pct) / 100;",
+            "}"
+          ],
+          "resultado_esperado": "bug"
+        },
+        {
+          "id": "B",
+          "etiqueta": "Porcentaje limitado entre 0 y 100",
+          "codigo": [
+            "function applyDiscount(price, pct) {",
+            "  const p = Math.min(Math.max(pct, 0), 100);",
+            "  return price - (price * p) / 100;",
+            "}"
+          ],
+          "resultado_esperado": "correcta"
+        },
+        {
+          "id": "C",
+          "etiqueta": "Evita precios negativos, pero no limita porcentajes negativos",
+          "codigo": [
+            "function applyDiscount(price, pct) {",
+            "  return Math.max(0, price - (price * pct) / 100);",
+            "}"
+          ],
+          "resultado_esperado": "parcial"
+        }
+      ],
+      "tests_visibles": [
+        {
+          "id": "visible-porcentaje-10",
+          "entrada": [100, 10],
+          "esperado": { "tipo": "numero", "valor": 90 },
+          "linea_evidencia": [2]
+        },
+        {
+          "id": "visible-porcentaje-20",
+          "entrada": [200, 20],
+          "esperado": { "tipo": "numero", "valor": 160 },
+          "linea_evidencia": [2]
+        },
+        {
+          "id": "visible-sin-descuento",
+          "entrada": [50, 0],
+          "esperado": { "tipo": "numero", "valor": 50 },
+          "linea_evidencia": [2]
+        }
+      ],
+      "tests_ocultos": [
+        {
+          "id": "oculto-porcentaje-mayor-a-100",
+          "entrada": [100, 150],
+          "esperado": { "tipo": "numero", "valor": 0 },
+          "linea_evidencia": [2]
+        },
+        {
+          "id": "oculto-porcentaje-negativo",
+          "entrada": [100, -10],
+          "esperado": { "tipo": "numero", "valor": 100 },
+          "linea_evidencia": [2]
+        },
+        {
+          "id": "oculto-precio-cero",
+          "entrada": [0, 50],
+          "esperado": { "tipo": "numero", "valor": 0 },
+          "linea_evidencia": [2]
+        },
+        {
+          "id": "oculto-descuento-completo",
+          "entrada": [80, 100],
+          "esperado": { "tipo": "numero", "valor": 0 },
+          "linea_evidencia": [2]
+        }
+      ],
+      "explicacion_ref": {
+        "linea": 2,
+        "explicacion": "La variante A aplica el porcentaje sin limitarlo. Un porcentaje mayor que 100 produce un precio negativo y uno negativo aumenta el precio.",
+        "leccion": "Prueba los límites del porcentaje y valida los valores fuera del intervalo permitido antes de aprobar."
+      },
+      "comentarios_respaldo": [
+        {
+          "variant_id": "A",
+          "comentarios": [],
+          "veredicto": "aprobar",
+          "resumen": "Los casos habituales pasan; apruebo el PR."
+        },
+        {
+          "variant_id": "B",
+          "comentarios": [],
+          "veredicto": "aprobar",
+          "resumen": "El porcentaje se limita al intervalo esperado y los casos revisados son correctos."
+        },
+        {
+          "variant_id": "C",
+          "comentarios": [
+            {
+              "linea": 2,
+              "categoria": "borde",
+              "severidad": "media",
+              "texto": "Un porcentaje negativo aumenta el precio; valida también el límite inferior."
+            }
+          ],
+          "veredicto": "cambios",
+          "resumen": "La protección contra precios negativos no cubre porcentajes negativos."
+        }
+      ]
+    }
+  ]
+}

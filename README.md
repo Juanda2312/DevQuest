@@ -4,7 +4,7 @@
 
 > **ConstruThon 2026** · Equipo de 3 personas · Simulador para entrenar el criterio de revisión de código.
 
-**Estado:** planificación inicial. La aplicación, los tickets y el despliegue funcional todavía están pendientes; este README no afirma que las funciones descritas ya estén implementadas.
+**Estado:** interfaz inicial del Modo A y núcleo determinista de lógica/contenido implementados. La interfaz todavía usa datos fijos y un revisor simulado; conectar el motor y desplegar el juego siguen pendientes.
 
 ## Antes de entregar
 
@@ -25,7 +25,7 @@
 
 ## 2. Cómo probar la solución — criterio B
 
-La aplicación todavía no está implementada y no hay enlace público de juego. El enlace se añadirá aquí cuando el despliegue en GitHub Pages esté disponible.
+La interfaz inicial del Modo A ya se puede abrir localmente, pero todavía usa datos fijos y una respuesta de respaldo simulada; el ejecutor y la puntuación deterministas aún no están conectados a esa interfaz. El ticket de Descuento, el ejecutor de tests y el perfil base se comprueban con `npm test`. La puntuación asigna +2 al acierto exacto, +1 a la línea correcta con etiqueta equivocada, -0.5 a una falsa alarma y 0 a una omisión. No hay enlace público de juego; se añadirá cuando el ciclo integrado esté desplegado.
 
 **Ejecución local prevista:** servir los archivos estáticos desde la raíz del repositorio con:
 
@@ -44,7 +44,9 @@ La siguiente tabla describe el diseño previsto; proveedor y modelo gratuitos se
 | Herramienta o modelo | Para qué se prevé usar | Dónde corre |
 |---|---|---|
 | Groq o Gemini (proveedor y modelo pendientes de confirmar) | Revisor de PR por línea y post-mortem | API del proveedor llamada desde un Cloudflare Worker; claves guardadas solo como secretos del Worker |
-| Motor determinista de DevQuest | Ejecutar tests visibles/ocultos, resolver el resultado y calcular el perfil | JavaScript en el navegador; nunca ejecuta código escrito por quien juega |
+| Motor determinista de DevQuest | Ejecutar los tests predefinidos del ticket 1, puntuar marcas y registrar eventos de perfil | JavaScript en módulos ES; usa implementaciones estáticas y nunca ejecuta el código mostrado en el ticket. Aún no está conectado a la UI |
+
+La interfaz actual usa un revisor simulado con el comentario de respaldo del ticket; todavía no realiza llamadas a un modelo de IA.
 
 El cliente validará el JSON de IA, que las líneas citadas existan y que la explicación del post-mortem corresponda a un test oculto fallido. Si la IA no responde o no supera la validación, se usará el texto de respaldo del ticket y se avisará en pantalla. El jugador toma la decisión final.
 
@@ -62,8 +64,9 @@ El código del proyecto se publica bajo MIT; el titular de copyright debe comple
 
 | Componente | Origen y licencia | Estado |
 |---|---|---|
-| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework prevista | Previsto |
+| HTML, CSS y JavaScript ES Modules | APIs nativas del navegador; sin dependencia de framework | UI inicial implementada; motor base disponible en módulos separados |
 | Fuentes Bricolage Grotesque y JetBrains Mono | Google Fonts; SIL Open Font License 1.1 (ver [THIRD_PARTY.md](./THIRD_PARTY.md)) | En uso en la interfaz |
+| Node.js test runner | Herramienta incluida con Node.js; sin dependencia de terceros | Usado para probar el motor con `npm test` |
 | Cloudflare Workers y GitHub Pages | Servicios de alojamiento/proxy; revisar sus términos vigentes | Previsto |
 | Groq o Gemini | Proveedor/modelo por confirmar; revisar términos y límites del plan elegido | Pendiente |
 | Imagen de encabezado ConstruThon | Recurso alojado en `AECODE-ConstruThon/correo-assets`; licencia/permiso por verificar | Pendiente |
