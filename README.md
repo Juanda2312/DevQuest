@@ -4,13 +4,13 @@
 
 > **ConstruThon 2026** · Equipo de 3 personas · Simulador para entrenar el criterio de revisión de código.
 
-**Juego:** [Abrir DevQuest](https://juanda2312.github.io/ct-082-synnous/) · **Video:** [Ver presentación](https://youtu.be/e9owaOAJjOc)
+**Juego:** [Abrir DevQuest](https://juanda2312.github.io/DevQuest/) · **Video:** [Ver presentación](https://youtu.be/e9owaOAJjOc)
 
 1. Abre el juego; no necesitas crear una cuenta.
 2. Escribe un nombre o apodo para esta sesión local.
 3. Prueba CazaBugs, Deploy o Liderazgo de Sprint y contrasta cada recomendación con la evidencia.
 
-**Estado:** La demo está publicada en [GitHub Pages](https://juanda2312.github.io/ct-082-synnous/). CazaBugs, Deploy y Liderazgo de Sprint están conectados a sus motores; el Worker de producción ofrece las rutas de IA mediante OpenRouter.
+**Estado:** La demo está publicada en [GitHub Pages](https://juanda2312.github.io/DevQuest/). CazaBugs, Deploy y Liderazgo de Sprint están conectados a sus motores; el Worker de producción ofrece las rutas de IA mediante OpenRouter.
 
 ## 1. Problema e impacto — criterio A
 
@@ -30,7 +30,7 @@ La interfaz de escritorio ofrece un panel del turno con métricas de CazaBugs, D
 
 La carrera comienza en **Dev Junior · TiendaDev**: confianza de 65 alcanza Semi-senior y 80 alcanza Tech Lead. La confianza inicia en 50, suma 8 por una decisión correcta y resta 12 por una incorrecta, limitada a 0–100; los ascensos se conservan durante el turno, pero los tres modos siguen disponibles en cualquier orden. El reloj parte de la fecha y hora locales actuales y avanza un minuto simulado por segundo real; los deadlines son presión visual, no bloquean la sesión. Al terminar los cuatro PR llega un correo fijo del manager con una recomendación calculada desde los casos límite que se dejaron pasar.
 
-Ante fallo de red, clave ausente o respuesta inválida, se muestra el texto fijo del ticket o del escenario. La IA no decide el resultado: el motor determinista ejecuta las implementaciones locales y conserva la evidencia. Los tests de tickets, motor, puntuación, perfil, Worker y respaldos se comprueban con `npm test`. La demo pública está disponible en [juanda2312.github.io/ct-082-synnous](https://juanda2312.github.io/ct-082-synnous/).
+Ante fallo de red, clave ausente o respuesta inválida, se muestra el texto fijo del ticket o del escenario. La IA no decide el resultado: el motor determinista ejecuta las implementaciones locales y conserva la evidencia. Los tests de tickets, motor, puntuación, perfil, Worker y respaldos se comprueban con `npm test`. La demo pública está disponible en [juanda2312.github.io/DevQuest](https://juanda2312.github.io/DevQuest/).
 
 El proxy de IA está desplegado en Cloudflare Worker: `https://devquest-ai-proxy.devquest-synnous025.workers.dev`.
 
